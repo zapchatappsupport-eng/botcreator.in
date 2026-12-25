@@ -202,13 +202,13 @@ module.exports = async function handler(req, res) {
     // Keep the trigger stable, valid and unique per bot (no hyphen from the Blob path).
     const command = '/miniappsetup' + botid;
     const verifyKey = 'mini_app_menu_verify_' + botid;
-    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\\n' +
+    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
       // Set the bot-wide default. This works for every private chat and avoids
       // a per-chat lookup that can fail when Telegram has no chat record yet.
-      'global_set = bot.setChatMenuButton(menu_button=menu_button)\\n' +
-      'global_readback = str(bot.getChatMenuButton())\\n' +
-      'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\\n' +
-      '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\\n' +
+      'global_set = bot.setChatMenuButton(menu_button=menu_button)\n' +
+      'global_readback = str(bot.getChatMenuButton())\n' +
+      'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\n' +
+      '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\n' +
       'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')'
     // Keep a persistent, bot-specific setup command in TBC so the owner can
     // inspect the generated TPY source. save_command is an upsert, so re-uploads
