@@ -132,13 +132,13 @@ async function ownershipRequest(method, email, body) {
   }
   return data || {};
 }
-function botIdFromCreated(result, fallback) {
+function botIdFromCreated(result) {
   const root = result && result.structuredContent ? result.structuredContent : result;
   const candidates = [root && root.botid, root && root.bot_id, root && root.botId,
     root && root.id, root && root.result && root.result.botid,
     root && root.result && root.result.bot_id];
   for (const value of candidates) if (value != null && /^\d{3,}$/.test(String(value))) return String(value);
-  return String(fallback);
+  return '';
 }
 
 module.exports = async function handler(req, res) {
@@ -210,9 +210,22 @@ module.exports = async function handler(req, res) {
       return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
     }
 
-    const botid = botIdFromCreated(created, telegramBotId);
+    let botid = botIdFromCreated(created);
+    if (!botid) {
+      try {
+        const inventory = await mcp.callTool('list_bots', {});
+        const match = extractBots(inventory).find(bot =>
+          String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername
+        );
+        if (match) botid = getBotId(match);
+      } catch (_) {}
+    }
+    if (!/^\\d{3,}$/.test(botid)) {
+      return send(res, 502, { error: 'TBC accepted the registration, but its bot ID is not confirmed yet. Refresh Bots before retrying.' });
+    }
     try {
       await ownershipRequest('POST', session.email, {
+        email: session.email,
         tbc_bot_id: botid,
         bot_name: name || telegramData.result.first_name || 'Telegram bot',
         bot_username: telegramUsername
