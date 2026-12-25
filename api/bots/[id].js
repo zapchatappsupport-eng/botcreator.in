@@ -22,7 +22,7 @@ module.exports = async function handler(req, res) {
   if (!session) return;
 
   const id = String(req.query.id || '').trim();
-  if (!/^\\d{3,}$/.test(id)) return res.status(400).json({ error: 'Invalid bot ID.' });
+  if (!/^\d{3,}$/.test(id)) return res.status(400).json({ error: 'Invalid bot ID.' });
 
   const url = process.env.BOT_OWNERSHIP_API_URL;
   const secret = process.env.BOT_OWNERSHIP_API_SECRET;
