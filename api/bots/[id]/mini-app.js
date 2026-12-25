@@ -4,7 +4,7 @@ const { unzipSync } = require('fflate');
 const { randomBytes } = require('crypto');
 
 const MCP_URL = 'https://api.telebotcreator.com/v2/mcp/build';
-const MAX_UPLOAD = 10 * 1024 * 1024;
+const MAX_UPLOAD = 4 * 1024 * 1024;
 const MAX_EXPANDED = 40 * 1024 * 1024;
 const MAX_FILES = 250;
 
