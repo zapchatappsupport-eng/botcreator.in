@@ -192,12 +192,12 @@ module.exports = async function handler(req, res) {
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
     const verifyKey = 'mini_app_menu_verify_' + botid;
-    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\\n' +
-      'set_result = bot.setChatMenuButton(menu_button=menu_button)\\n' +
-      'readback = bot.getChatMenuButton()\\n' +
-      'readback_text = str(readback)\\n' +
-      'if "web_app" not in readback_text or "Open" not in readback_text or ' + JSON.stringify(appUrl) + ' not in readback_text:\\n' +
-      '    raise ValueError("Telegram did not confirm the exact uploaded Mini App menu URL.")\\n' +
+    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
+      'set_result = bot.setChatMenuButton(menu_button=menu_button)\n' +
+      'readback = bot.getChatMenuButton()\n' +
+      'readback_text = str(readback)\n' +
+      'if "web_app" not in readback_text or "Open" not in readback_text or ' + JSON.stringify(appUrl) + ' not in readback_text:\n' +
+      '    raise ValueError("Telegram did not confirm the exact uploaded Mini App menu URL.")\n' +
       'Bot.saveData(' + JSON.stringify(verifyKey) + ', readback_text)';
     // Check the command inventory and read the exact command before writing.
     stage = 'Telebot Creator command inventory';
@@ -220,7 +220,7 @@ module.exports = async function handler(req, res) {
       // test_command routes a synthetic update through the same webhook used by Telegram.
       const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
-      if (/\\bDID NOT RUN\\b|\\bruntime error(?=[\\s:])|\\bsyntaxerror\\b|\\btraceback\\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
+      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
       // The generic test-runner message is not proof of menu activation.
       // Read back the value recorded by TPY and require the exact uploaded URL.
       stage = 'Telegram menu-button read-back verification';
