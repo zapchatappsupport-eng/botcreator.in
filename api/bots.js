@@ -113,34 +113,19 @@ function contentValue(toolResult) {
   return toolResult;
 }
 
-function findBotId(value, depth = 0) {
-  if (!value || depth > 5) return '';
-  if (typeof value === 'string') {
-    try { return findBotId(JSON.parse(value), depth + 1); } catch (_) {
-      const match = value.match(/\bbot\s*(?:with\s*)?(?:id|_id)\s*(?:(?:is|:|=|#)\s*)?([0-9]{3,})/i) ||
-        value.match(/\bid\s*(?:(?:is|:|=|#)\s*)([0-9]{3,})/i) ||
-        value.match(/\bcreated\s+(?:successfully\s+)?(?:bot\s+)?(?:id\s*)?(?:is\s*)?([0-9]{3,})/i) ||
-        (/^\s*[0-9]{3,}\s*$/.test(value) ? [value, value.trim()] : null);
-      return match ? match[1] : '';
+function responseText(value, depth = 0) {
+  if (value == null || depth > 5) return '';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(item => responseText(item, depth + 1)).filter(Boolean).join('\n');
+  if (typeof value !== 'object') return '';
+  const parts = [];
+  for (const key of ['message', 'text', 'error', 'content', 'structuredContent', 'result']) {
+    if (value[key] !== undefined) {
+      const part = responseText(value[key], depth + 1);
+      if (part) parts.push(part);
     }
   }
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findBotId(item, depth + 1);
-      if (found) return found;
-    }
-    return '';
-  }
-  if (typeof value === 'object') {
-    for (const key of ['botid', 'bot_id', 'botId', 'id']) {
-      if (value[key] !== undefined && value[key] !== null) return String(value[key]);
-    }
-    for (const key of Object.keys(value)) {
-      const found = findBotId(value[key], depth + 1);
-      if (found) return found;
-    }
-  }
-  return '';
+  return parts.join('\n');
 }
 
 function extractBots(value) {
@@ -312,21 +297,38 @@ module.exports = async function handler(req, res) {
       return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
     }
 
-    // TBC documents create_bot as returning botid. Confirm that ID against Telegram.
-    let botid = findBotId(contentValue(created));
-    if (botid !== telegramBotId) {
-      // If the MCP response shape differs, resolve the exact bot through TBC's own inventory.
+    // Telegram's getMe response is the authoritative bot ID. Verify that exact ID
+    // directly with TBC first; do not depend on list_bots formatting or create_bot's
+    // MCP response envelope (which can vary between structured and text responses).
+    const botid = telegramBotId;
+    let confirmedInAccount = false;
+    try {
+      const direct = await mcp.callTool('get_bot', { botid });
+      const directValue = contentValue(direct);
+      const directText = responseText(directValue).toLowerCase();
+      const hasData = !!directValue &&
+        (typeof directValue === 'string' ? !!directValue.trim() :
+          Array.isArray(directValue) ? directValue.length > 0 :
+          typeof directValue === 'object' ? Object.keys(directValue).length > 0 : true);
+      confirmedInAccount = !!direct && !direct.isError && hasData &&
+        !/(bot\s+)?(not found|does not exist|unknown bot|no such bot)/i.test(directText);
+    } catch (_) {
+      // Fall back to an exact username + Telegram ID match in the account inventory.
+    }
+
+    if (!confirmedInAccount) {
       const listed = contentValue(await mcp.callTool('list_bots', {}));
       const match = extractBots(listed).find(bot =>
         String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername &&
         getBotId(bot) === telegramBotId
       );
-      if (match) botid = getBotId(match);
+      confirmedInAccount = !!match;
     }
-    if (botid !== telegramBotId) {
-      return send(res, 502, {
-        error: 'TBC received the registration request, but its bot inventory did not yet confirm the Telegram bot ID. Refresh Bots before retrying.',
-        verification: 'telegram_token_validated'
+
+    if (!confirmedInAccount) {
+      return send(res, 409, {
+        error: 'Telegram accepted this token, but the bot is not visible in the selected Telebot Creator hosting account. If it is already hosted in another TBC account, transfer it to the selected account first. No ownership changes were made.',
+        verification: 'telegram_validated_tbc_account_not_confirmed'
       });
     }
 
