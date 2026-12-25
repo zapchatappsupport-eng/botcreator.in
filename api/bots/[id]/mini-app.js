@@ -213,10 +213,26 @@ module.exports = async function handler(req, res) {
     // Keep a persistent, bot-specific setup command in TBC so the owner can
     // inspect the generated TPY source. save_command is an upsert, so re-uploads
     // safely replace this command with the latest Mini App URL.
-    stage = 'Telebot Creator command save';
     stage = 'Telebot Creator TPY validation';
     unwrap(await mcp.call('validate_tpy', { code }));
+    stage = 'Telebot Creator command save';
     unwrap(await mcp.call('save_command', { botid, command, code, admin_only: false }));
+
+    // Do not trust save_command's transport response alone. Confirm that TBC
+    // can read back the exact command source before attempting to execute it.
+    stage = 'Telebot Creator command persistence verification';
+    let savedCommand = unwrap(await mcp.call('get_command', { botid, command }));
+    let savedCommandText = typeof savedCommand === 'string' ? savedCommand : JSON.stringify(savedCommand || {});
+    if (!savedCommandText.includes(appUrl) || !savedCommandText.includes(verifyKey)) {
+      // save_command is an upsert; one retry safely repairs a transient missed write.
+      unwrap(await mcp.call('save_command', { botid, command, code, admin_only: false }));
+      savedCommand = unwrap(await mcp.call('get_command', { botid, command }));
+      savedCommandText = typeof savedCommand === 'string' ? savedCommand : JSON.stringify(savedCommand || {});
+    }
+    if (!savedCommandText.includes(appUrl) || !savedCommandText.includes(verifyKey)) {
+      throw new Error('Telebot Creator did not persist the generated setup command.');
+    }
+
     stage = 'Telebot Creator webhook activation';
     const botInfo = unwrap(await mcp.call('get_bot', { botid }));
     const botState = String(botInfo && (botInfo.status || botInfo.state) || '').toLowerCase();
@@ -227,11 +243,18 @@ module.exports = async function handler(req, res) {
     const tested = unwrap(await mcp.call('test_command', { botid, command }));
     const testText = JSON.stringify(tested || {});
     if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
-    // Require independent proof written only after both exact Telegram read-backs.
+
+    // TBC data reads can briefly lag behind a successful command execution.
+    // Poll for the exact proof value; never report success without it.
     stage = 'Telegram menu-button proof read-back';
-    const proof = unwrap(await mcp.call('get_bot_data', { botid, name: verifyKey }));
-    const proofText = JSON.stringify(proof || {});
-    if (!proofText.includes(appUrl)) throw new Error('Telegram menu-button proof was not saved; setup did not complete the verified path.');
+    let proofText = '';
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const proof = unwrap(await mcp.call('get_bot_data', { botid, name: verifyKey }));
+      proofText = typeof proof === 'string' ? proof : JSON.stringify(proof || {});
+      if (proofText.includes(appUrl)) break;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    if (!proofText.includes(appUrl)) throw new Error('Telegram menu-button proof was not saved after repeated read-back checks.');
     return send(res, 200, { success: true, appName, activated: true });
   } catch (error) {
     console.error('[mini-app] operation failed at stage:', stage, 'reason:', String(error && error.message || 'unknown').slice(0, 240));
