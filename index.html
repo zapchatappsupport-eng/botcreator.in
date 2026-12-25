@@ -153,7 +153,7 @@ async function call(method,path,body,form){
 }
 async function guard(fn){try{return (await fn())||{}}catch(err){toast(err.message);return null}}
 async function sync(fn){const r=await guard(fn);if(r===null)return null;await loadAll();return r}
-async function loadBots(){const d=await call('GET','/bots');S.bots=(d.bots||[]).map(b=>({cmd:[],env:[],code:'',desc:'',...b}))}
+async function loadBots(){const d=await call('GET','/bots');S.bots=(d.bots||[]).map(b=>({cmd:[],env:[],code:'',desc:'',...b,n:b.n||b.name||b.username||'Telegram bot',u:b.u||b.username||'',id:String(b.id||b.botid||b.bot_id||''),on:!!(b.on??b.running??b.is_running)})).filter(b=>b.id)}
 async function loadMe(){const d=await call('GET','/me');S.name=d.name||'';S.user=d.username||'';S.pub=!!d.public;S.fa=!!d.twoFactor;S.pfp=d.photo||'';S.key=d.keyMasked||'';S.tpl=d.templates||[]}
 async function loadAll(){
  S.loadErr='';
@@ -174,7 +174,7 @@ function main(){
  $('#s-bots').innerHTML=`<div class="head">${hh()}<p>Welcome back</p><h1>${e(S.name||'Your bots')}</h1></div>
  <div class="stats">${[['All bots',live.length],['Running',on],['Paused',live.length-on]].map(([t,n],i)=>`<button data-a="pickf" data-i="${i}" class="${S.f==i&&S.tab=='live'?'sel':''}" aria-pressed="${S.f==i}"><b>${n}</b><small>${t}</small></button>`).join('')}</div>
  <label class="search">${S_('search')}<input id="q" placeholder="Search bots" aria-label="Search bots" value="${e(S.q)}"></label>
- <div class="seg"><button data-a="live" class="${S.tab=='live'?'sel':''}">My bots</button><button data-a="gone" class="${S.tab=='gone'?'sel':''}">Recently deleted</button></div>
+ <div class="seg"><button data-a="live" class="${S.tab=='live'?'sel':''}">Connected bots</button><button data-a="gone" class="${S.tab=='gone'?'sel':''}">Recently deleted</button></div>
  ${banner}<div id="bl">${botList()}</div><button class="fab" data-a="add">${S_('plus')}New bot</button>`;
  const M=S.m;if(M.bot&&!S.bots.some(b=>b.id===M.bot.id&&b.on&&!b.gone))M.bot=null;
  const apps=live.filter(b=>b.app);
