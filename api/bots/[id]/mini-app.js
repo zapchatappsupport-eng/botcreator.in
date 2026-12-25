@@ -220,7 +220,7 @@ module.exports = async function handler(req, res) {
     if (stopped) unwrap(await mcp.call('start_bot', { botid }));
     stage = 'Telegram menu-button activation and verification';
     // test_command routes a synthetic update through the same webhook used by Telegram.
-    const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command });
+    const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
     const testText = JSON.stringify(tested || {});
     if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
     // Require independent proof written only after both exact Telegram read-backs.
