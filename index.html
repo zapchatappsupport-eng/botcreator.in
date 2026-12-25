@@ -215,7 +215,7 @@ const P={
  faq:()=>['Bot Creator FAQ','<div class="box">'+row('noop','Can I recover a deleted bot?','Yes, within 30 days.','')+row('noop','Does deleting remove it from TBC?','No. The hosted bot stays.','')+'</div>'],
  privacy:()=>['Privacy Policy','<p class="note">Your policy text goes here: account privacy, data handling and security.</p>'],
  logout:()=>['Log Out','<p class="note">Log out of Bot Creator?</p>'+btn('dologout','Log Out')],
- delacc:()=>['Delete Account','<p class="note">This removes your account, registrations and stored data.</p>'+inp('dc','Type DELETE to confirm')+btn('dodelacc','Delete Account','ghost')],
+ delacc:()=>['Delete Account','<p class="note">Account deletion is not available yet. This login currently uses signed sessions, and no account database is connected to delete stored records.</p>'+inp('dc','Type DELETE to confirm')+btn('dodelacc','Delete Account','ghost')],
  profile:()=>['Edit Profile',inp('pn','Name',S.name)+inp('pu','Username',S.user)+btn('savep','Save')],
  view:()=>['Public Profile',S.pub?`<div class="hero"><h3>${e(S.name)}</h3><p>@${e(S.user)}</p></div><div class="box">${S.tpl.filter(t=>t.v).map(t=>row('noop',e(t.n),e(t.k),'')).join('')||'<p class="note">Nothing published publicly.</p>'}</div>`:'<p class="note">Your profile is private and hidden from search.</p>'],
  tpl:()=>{const t=S.tpl[edit]||{n:'',v:false};return ['Template',inp('tn','Template name',t.n)+`<div class="box">${row('tv','Visibility','Separate from profile visibility',t.v?'Public':'Private')}</div>`+btn('savet','Save')+btn('delt','Unpublish & Delete','ghost')]},
@@ -264,10 +264,11 @@ document.addEventListener('click',async ev=>{
  if(a=='savepass'){if(await sync(()=>call('POST','/me/password',{current:val('pa'),next:val('pb')})))close();return}
  if(a=='saveemail'){const r=await guard(()=>call('POST','/me/email',{email:val('ea')}));if(r)toast('Verification code sent to new email');return}
  if(a=='sendask'){const r=await guard(()=>call('POST','/support',{message:val('askmsg')}));if(r){toast('Message sent');close()}return}
- if(a=='dologout'||a=='dodelacc'){
-  if(a=='dodelacc'&&val('dc')!=='DELETE')return toast('Type DELETE to confirm');
-  {try{await call(a=='dodelacc'?'DELETE':'POST',a=='dodelacc'?'/me':'/auth/logout')}catch(err){return toast(err.message)}}
-  localStorage.removeItem('bc_session');location.reload();return}
+ if(a=='dologout'){
+  localStorage.removeItem('bc_session');location.replace('/');return}
+ if(a=='dodelacc'){
+  if(val('dc')!=='DELETE')return toast('Type DELETE to confirm');
+  return toast('Account deletion is not enabled yet. Your account data is not stored in a deletable database.')}
  if(a=='tv'){const tp=S.tpl[edit];if(tp&&await sync(()=>call('PATCH',`/templates/${tp.id}`,{public:!tp.v})))show('tpl');return}
  if(a=='savet'){const tp=S.tpl[edit];if(tp&&await sync(()=>call('PATCH',`/templates/${tp.id}`,{name:val('tn')})))close();return}
  if(a=='delt'){const tp=S.tpl[edit];if(tp&&await sync(()=>call('DELETE',`/templates/${tp.id}`)))close();return}
