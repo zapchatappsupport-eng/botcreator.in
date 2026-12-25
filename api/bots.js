@@ -71,6 +71,47 @@ function contentValue(result) {
   if (block) { try { return JSON.parse(block.text); } catch (_) { return { message: block.text }; } }
   return result;
 }
+function responseText(value, depth = 0) {
+  if (value == null || depth > 8) return '';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(item => responseText(item, depth + 1)).filter(Boolean).join('\\n');
+  if (typeof value !== 'object') return '';
+  return ['message','text','error','content','structuredContent','result','bots']
+    .map(key => value[key] === undefined ? '' : responseText(value[key], depth + 1))
+    .filter(Boolean).join('\\n');
+}
+function extractBots(value, depth = 0) {
+  if (!value || depth > 8) return [];
+  if (Array.isArray(value)) {
+    const direct = value.filter(item => item && typeof item === 'object' &&
+      (item.botid || item.bot_id || item.botId || item.id) && (item.username || item.name));
+    if (direct.length) return direct;
+    return value.flatMap(item => extractBots(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value.bots)) return extractBots(value.bots, depth + 1);
+    for (const key of ['structuredContent','result','content','message','text']) {
+      if (value[key] !== undefined) {
+        const found = extractBots(value[key], depth + 1);
+        if (found.length) return found;
+      }
+    }
+  }
+  const textValue = typeof value === 'string' ? value : responseText(value);
+  const bots = [];
+  for (const line of textValue.split(/\\r?\\n/)) {
+    const match = line.match(/^\\s*(\\d{3,})\\s+(@[A-Za-z0-9_]+)\\s+(.+?)\\s+\\[([^\\]]+)\\]\\s+(\\d+)\\s+users?\\s*$/i);
+    if (match) bots.push({ id: match[1], username: match[2], name: match[3].trim(), status: match[4].trim() });
+  }
+  return bots;
+}
+function getBotId(bot) { return String(bot.botid || bot.bot_id || bot.botId || bot.id || ''); }
+function getBotName(bot) { return String(bot.name || bot.bot_name || bot.first_name || bot.username || 'Telegram bot'); }
+function isRunning(bot) {
+  const status = String(bot.status || bot.state || '').toLowerCase();
+  return bot.running === true || bot.is_running === true || status === 'working' || status === 'running';
+}
+
 async function ownershipRequest(method, email, body) {
   const url = process.env.BOT_OWNERSHIP_API_URL;
   const secret = process.env.BOT_OWNERSHIP_API_SECRET;
@@ -113,13 +154,27 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const data = await ownershipRequest('GET', session.email);
-      const bots = (Array.isArray(data.bots) ? data.bots : []).map(bot => ({
-        id: String(bot.id || ''),
-        name: String(bot.name || 'Telegram bot'),
-        username: String(bot.username || ''),
-        on: bot.is_active === 1 || bot.is_active === true || bot.on === true,
-        cmd: [], env: [], code: '', desc: ''
-      })).filter(bot => bot.id);
+      const ownedRows = (Array.isArray(data.bots) ? data.bots : [])
+        .map(bot => ({ ...bot, id: String(bot.id || '') })).filter(bot => bot.id);
+      const liveById = new Map();
+      if (process.env.TBC_API_KEY && ownedRows.length) {
+        try {
+          const mcp = createMcpClient(process.env.TBC_API_KEY);
+          await mcp.initialize();
+          const inventory = await mcp.callTool('list_bots', {});
+          for (const bot of extractBots(inventory)) liveById.set(getBotId(bot), bot);
+        } catch (_) {}
+      }
+      const bots = ownedRows.map(bot => {
+        const live = liveById.get(bot.id);
+        return {
+          id: bot.id,
+          name: live ? getBotName(live) : String(bot.name || 'Telegram bot'),
+          username: live ? String(live.username || '') : String(bot.username || ''),
+          on: live ? isRunning(live) : false,
+          cmd: [], env: [], code: '', desc: ''
+        };
+      });
       return send(res, 200, { bots });
     }
 
