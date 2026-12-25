@@ -191,7 +191,7 @@ module.exports = async function handler(req, res) {
     const mcp = makeMcp(process.env.TBC_API_KEY);
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
-    const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})\nmenu = bot.getChatMenuButton()\nmenu_text = str(menu)\nif "web_app" not in menu_text or ' + JSON.stringify(appUrl) + ' not in menu_text:\n    raise ValueError("Telegram did not confirm the Mini App menu button.")\nbot.sendMessage("MINI_APP_MENU_VERIFIED")';
+    const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})\nmenu = bot.getChatMenuButton()\nmenu_text = str(menu)\nif "web_app" not in menu_text or ' + JSON.stringify(appUrl) + ' not in menu_text:\n    raise ValueError("Telegram did not confirm the Mini App menu button.")';
     // Check the command inventory and read the exact command before writing.
     stage = 'Telebot Creator command inventory';
     const listed = unwrap(await mcp.call('list_commands', { botid }));
@@ -219,8 +219,8 @@ module.exports = async function handler(req, res) {
       try { await mcp.call('delete_command', { botid, command }); } catch (_) {}
     }
     return send(res, 200, { success: true, appName, activated: true });
-  } catch (_) {
-    console.error('[mini-app] operation failed at stage:', stage);
+  } catch (error) {
+    console.error('[mini-app] operation failed at stage:', stage, 'reason:', String(error && error.message || 'unknown').slice(0, 240));
     return send(res, 502, { error: 'Mini App failed during ' + stage + '. No success was reported; please retry.' });
   }
 };
