@@ -190,7 +190,9 @@ module.exports = async function handler(req, res) {
     stage = 'Telebot Creator connection';
     const mcp = makeMcp(process.env.TBC_API_KEY);
     await mcp.init();
-    const command = '__mini_app_setup_' + appId.slice(0, 12);
+    // Telegram command names must use lowercase letters, digits and underscores only.
+    // Keep the trigger stable, valid and unique per bot (no hyphen from the Blob path).
+    const command = 'miniappsetup' + botid;
     const verifyKey = 'mini_app_menu_verify_' + botid;
     const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
       // Set both the bot-wide default and the current Telegram chat. A per-chat
