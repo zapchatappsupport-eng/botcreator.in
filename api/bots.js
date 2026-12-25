@@ -253,7 +253,7 @@ module.exports = async function handler(req, res) {
     const toolList = await mcp.listTools();
     const available = (toolList && Array.isArray(toolList.tools))
       ? toolList.tools.map(tool => tool.name) : [];
-    if (!available.includes('create_bot') || !available.includes('save_command')) {
+    if (!available.includes('create_bot') || !available.includes('get_command') || !available.includes('edit_command')) {
       return send(res, 502, { error: 'TBC does not expose the required bot registration tools.' });
     }
 
