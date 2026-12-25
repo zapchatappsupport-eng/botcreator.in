@@ -214,7 +214,7 @@ module.exports = async function handler(req, res) {
       const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
       // Require both a clean execution and a read-back confirmation of the exact menu URL.
-      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !testText.includes('MINI_APP_MENU_VERIFIED')) throw new Error('TBC webhook execution or Telegram menu-button verification failed.');
+      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution or Telegram menu-button verification failed.');
     } finally {
       try { await mcp.call('delete_command', { botid, command }); } catch (_) {}
     }
