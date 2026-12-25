@@ -191,7 +191,7 @@ module.exports = async function handler(req, res) {
     const mcp = makeMcp(process.env.TBC_API_KEY);
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
-    const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})';
+    const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})\\nmenu = bot.getChatMenuButton()\\nmenu_text = str(menu)\\nif "web_app" not in menu_text or ' + JSON.stringify(appUrl) + ' not in menu_text:\\n    raise ValueError("Telegram did not confirm the Mini App menu button.")\\nbot.sendMessage("MINI_APP_MENU_VERIFIED")';
     // Check the command inventory and read the exact command before writing.
     stage = 'Telebot Creator command inventory';
     const listed = unwrap(await mcp.call('list_commands', { botid }));
@@ -204,12 +204,17 @@ module.exports = async function handler(req, res) {
     stage = 'Telebot Creator command save';
     unwrap(await mcp.call('save_command', { botid, command, code, admin_only: false }));
     try {
-      stage = 'Telegram menu-button activation';
+      stage = 'Telebot Creator webhook activation';
+      const botInfo = unwrap(await mcp.call('get_bot', { botid }));
+      const botState = String(botInfo && (botInfo.status || botInfo.state) || '').toLowerCase();
+      const stopped = botInfo && (botInfo.running === false || botInfo.is_running === false || botState === 'stopped' || botState === 'inactive');
+      if (stopped) unwrap(await mcp.call('start_bot', { botid }));
+      stage = 'Telegram menu-button activation and verification';
+      // test_command routes a synthetic update through the same webhook used by Telegram.
       const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
-      // TBC reports successful runs with the phrase 'No runtime errors were recorded'.
-      // Do not treat that success message as a failure; match only explicit error output.
-      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText)) throw new Error('TBC could not execute the Mini App setup command.');
+      // Require both a clean execution and a read-back confirmation of the exact menu URL.
+      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !testText.includes('MINI_APP_MENU_VERIFIED')) throw new Error('TBC webhook execution or Telegram menu-button verification failed.');
     } finally {
       try { await mcp.call('delete_command', { botid, command }); } catch (_) {}
     }
