@@ -148,7 +148,45 @@ function extractBots(value) {
   if (value && Array.isArray(value.bots)) return value.bots;
   if (value && value.result) return extractBots(value.result);
   if (value && value.structuredContent) return extractBots(value.structuredContent);
-  return [];
+
+  // Some TBC MCP responses return list_bots as readable text instead of JSON.
+  const textValue = typeof value === 'string'
+    ? value
+    : value && typeof value.message === 'string' ? value.message
+    : value && typeof value.text === 'string' ? value.text
+    : '';
+  if (!textValue) return [];
+
+  const bots = [];
+  for (const line of textValue.split(/\r?\n/)) {
+    const match = line.match(/^\s*(\d{3,})\s+(@[A-Za-z0-9_]+)\s+(.+?)\s+\[([^\]]+)\]\s+(\d+)\s+users?\s*$/i);
+    if (!match) continue;
+    bots.push({
+      id: match[1],
+      username: match[2],
+      name: match[3].trim(),
+      status: match[4].trim(),
+      users: Number(match[5])
+    });
+  }
+  return bots;
+}
+
+function extractCommandCode(value) {
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object') return '';
+  for (const key of ['code', 'source', 'content', 'message', 'text']) {
+    if (typeof value[key] === 'string') return value[key];
+  }
+  if (Array.isArray(value.content)) {
+    return value.content
+      .filter(item => item && typeof item.text === 'string')
+      .map(item => item.text)
+      .join('\n');
+  }
+  if (value.result) return extractCommandCode(value.result);
+  if (value.structuredContent) return extractCommandCode(value.structuredContent);
+  return '';
 }
 
 function getBotId(bot) {
@@ -178,9 +216,7 @@ async function getOwnedBots(mcp, email) {
         botid,
         command: '.env'
       }));
-      const code = String(
-        (envResult && (envResult.code || envResult.content || envResult.source)) || ''
-      );
+      const code = extractCommandCode(envResult);
       const ownerLine = code.split(/\r?\n/).find(line => {
         const trimmed = line.trim();
         return trimmed.startsWith(OWNER_KEY + '=') ||
@@ -299,9 +335,7 @@ module.exports = async function handler(req, res) {
       botid,
       command: '.env'
     }));
-    const envCode = String(
-      (envResult && (envResult.code || envResult.source || envResult.content)) || ''
-    );
+    const envCode = extractCommandCode(envResult);
     const ownerPattern = /^\s*FACTORY_OWNER_EMAIL\s*=/m;
     if (ownerPattern.test(envCode)) {
       const existingOwnerLine = envCode.split(/\r?\n/).find(line =>
