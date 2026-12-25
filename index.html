@@ -180,7 +180,7 @@ function main(){
  const apps=live.filter(b=>b.app);
  $('#s-miniapp').innerHTML=hh()+`<h1>Mini Apps</h1><p class="lead">Turn a ZIP or HTML file into your bot’s mini app.</p>
  <div class="step"><h4>1. Choose a bot</h4><button class="it" data-a="mopen">${M.bot?av(M.bot)+tx(M.bot):`<span class="ic">${S_('bot')}</span><span class="tx"><b>Select bot</b><small>Running bots only</small></span>`}${S_('next')}</button></div>
- <div class="step"><h4>2. Upload your file</h4><label class="drop"><input type="file" id="file" accept=".zip,.html,.htm" hidden><span class="ic">${S_('up')}</span><b>Tap to upload</b><small>ZIP or HTML, up to 10 MB</small></label>
+ <div class="step"><h4>2. Upload your file</h4><label class="drop"><input type="file" id="file" accept=".zip,.html,.htm" hidden><span class="ic">${S_('up')}</span><b>Tap to upload</b><small>ZIP or HTML, up to 4 MB</small></label>
  ${M.file?`<div class="chip">${S_('file')}<span class="tx"><b>${e(M.file.name)}</b><small>${(M.file.size/1048576).toFixed(2)} MB</small></span><button data-a="mclear" aria-label="Remove file">${S_('x')}</button></div>`:''}</div>
  <div class="step"><h4>3. Name your app</h4><input class="field" id="mn" aria-label="Mini app name" placeholder="My Mini App" maxlength="40" value="${e(M.name)}"></div>
  <p class="err" role="status">${e(M.msg)}</p><button class="cta" data-a="mcreate" ${M.busy?"disabled aria-busy=\"true\"":""}>${M.busy?"Creating Mini App… <span class=\"bc-spin\"></span>":"Create Mini App"}</button>
@@ -297,7 +297,7 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('input',ev=>{if(ev.target.id=='mn')S.m.name=ev.target.value;if(ev.target.id=='cr'&&page==='cmd')generatedCommandCode=buildReplyCode(ev.target.value);if(ev.target.id=='q'){S.q=ev.target.value;$('#bl').innerHTML=botList()}});
 document.addEventListener('change',async ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;
- if(ev.target.id=='file'){const ok=/\.(zip|html?)$/i.test(f.name)&&f.size<=10485760;if(ok)S.m.type=/\.zip$/i.test(f.name)?'zip':'html';S.m.file=ok?f:null;S.m.msg=ok?'':'Choose a ZIP or HTML file up to 10 MB.';main()}
+ if(ev.target.id=='file'){const ok=/\.(zip|html?)$/i.test(f.name)&&f.size<=4194304;if(ok)S.m.type=/\.zip$/i.test(f.name)?'zip':'html';S.m.file=ok?f:null;S.m.msg=ok?'':'Choose a ZIP or HTML file up to 10 MB.';main()}
  if(ev.target.id=='pfp'){const fd=new FormData();fd.append('photo',f);await sync(()=>call('POST','/me/photo',null,fd));main()}
 });
 const tabs=[...document.querySelectorAll('.tab')];
