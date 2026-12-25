@@ -70,7 +70,7 @@ function codeFrom(value) {
   }
   return '';
 }
-function namesFrom(value) {
+function replyFromCode(code) {\n  const match = String(code || '').trim().match(/^bot\\.sendMessage\\(("(?:\\\\.|[^"\\\\])*")\\)\\s*;?$/);\n  if (!match) return '';\n  try { return JSON.parse(match[1]); } catch (_) { return ''; }\n}\nfunction namesFrom(value) {
   if (Array.isArray(value)) {
     return value.map(x => typeof x === 'string' ? x : (x && (x.command || x.name))).filter(Boolean).map(String);
   }
@@ -116,7 +116,7 @@ module.exports = async function handler(req, res) {
       if (command) {
         if (!/^\/?[A-Za-z0-9_]{1,32}$/.test(command)) return send(res, 400, { error: 'Invalid command name.' });
         const result = await call('get_command', { command: command.charAt(0) === '/' ? command : '/' + command });
-        return send(res, 200, { command: command, code: codeFrom(result) });
+        const code = codeFrom(result);\n        return send(res, 200, { command: command, code: code, reply: replyFromCode(code) });
       }
       const result = await call('list_commands', {});
       const commands = namesFrom(result).filter(x => x !== '.env').map(x => ({ command: x, chars: 0 }));
@@ -133,10 +133,7 @@ module.exports = async function handler(req, res) {
       return send(res, 200, { success: true });
     }
 
-    const code = String(body.code || '');
-    if (!code.trim()) return send(res, 400, { error: 'Command code cannot be empty.' });
-    if (code.length > 262144) return send(res, 413, { error: 'Command code exceeds the 256 KB limit.' });
-    if (req.method === 'PUT') {
+    const reply = String(body.reply || '');\n    if (!reply.trim()) return send(res, 400, { error: 'Command reply cannot be empty.' });\n    if (reply.length > 4000) return send(res, 413, { error: 'Command reply exceeds the 4,000 character limit.' });\n    const code = 'bot.sendMessage(' + JSON.stringify(reply) + ')';\n    if (req.method === 'PUT') {
       const current = await call('get_command', { command: normalized });
       if (typeof body.expectedCode !== 'string' || codeFrom(current) !== body.expectedCode) {
         return send(res, 409, { error: 'This command changed elsewhere. Reload it before saving.' });
