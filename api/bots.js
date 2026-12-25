@@ -218,9 +218,16 @@ module.exports = async function handler(req, res) {
     for (let attempt = 0; attempt < 4 && !confirmedBot; attempt++) {
       try {
         const inventory = await mcp.callTool('list_bots', {});
-        const match = extractBots(inventory).find(bot =>
+        const matches = extractBots(inventory).filter(bot =>
           String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername
         );
+        // If an older copy is in TBC's Recycle Bin and the same token is
+        // imported again, prefer the active record over the stale deleted one.
+        const activeMatches = matches.filter(bot => {
+          const status = String(bot.status || bot.state || '').toLowerCase();
+          return !/deleted|recycle|trash|permanent/.test(status);
+        });
+        const match = activeMatches.find(isRunning) || activeMatches[0] || null;
         if (match) confirmedBot = match;
       } catch (_) {
         inventoryError = true;
@@ -228,7 +235,7 @@ module.exports = async function handler(req, res) {
       if (!confirmedBot && attempt < 3) await new Promise(resolve => setTimeout(resolve, 1000));
     }
     const botid = confirmedBot ? getBotId(confirmedBot) : '';
-    if (!/^\\d{3,}$/.test(botid)) {
+    if (!/^\d{3,}$/.test(botid)) {
       return send(res, 502, { error: inventoryError
         ? 'TBC inventory could not be verified. The bot was not added to your BotCreator account.'
         : 'TBC received the request, but the bot is not present in the selected hosting account. No ownership was saved.' });
