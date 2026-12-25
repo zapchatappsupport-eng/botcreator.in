@@ -172,7 +172,8 @@ module.exports = async function handler(req, res) {
     if (!owned) return send(res, 404, { error: 'This bot is not owned by your account.' });
 
     stage = 'file storage';
-    // One stable Blob path per bot: re-uploads replace the existing Mini App instead of creating new URLs.\n    const appId = 'bot-' + botid;
+    // One stable Blob path per bot: re-uploads replace the existing Mini App instead of creating new URLs.
+    const appId = 'bot-' + botid;
     let files;
     if (extension === 'zip') files = zipFiles(upload.file);
     else files = [{ path: 'index.html', data: upload.file.data }];
@@ -206,7 +207,9 @@ module.exports = async function handler(req, res) {
       stage = 'Telegram menu-button activation';
       const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
-      // TBC reports successful runs with the phrase 'No runtime errors were recorded'.\n      // Do not treat that success message as a failure; match only explicit error output.\n      if (/\\bDID NOT RUN\\b|\\bruntime error(?=[\\s:])|\\bsyntaxerror\\b|\\btraceback\\b/i.test(testText)) throw new Error('TBC could not execute the Mini App setup command.');
+      // TBC reports successful runs with the phrase 'No runtime errors were recorded'.
+      // Do not treat that success message as a failure; match only explicit error output.
+      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText)) throw new Error('TBC could not execute the Mini App setup command.');
     } finally {
       try { await mcp.call('delete_command', { botid, command }); } catch (_) {}
     }
