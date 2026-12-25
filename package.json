@@ -1,1 +1,1 @@
-{"dependencies":{"nodemailer":"^6.9.16"}}
+{"dependencies":{"nodemailer":"^6.9.16","@vercel/blob":"^2.0.0","fflate":"^0.8.2"}}
