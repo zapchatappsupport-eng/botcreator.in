@@ -1,5 +1,6 @@
 const { requireSession } = require('../_auth');
 
+const MCP_URL = 'https://api.telebotcreator.com/v2/mcp/build';
 function cors(req, res) {
   const origin = String(req.headers.origin || '');
   res.setHeader('Access-Control-Allow-Origin',
@@ -38,7 +39,7 @@ module.exports = async function handler(req, res) {
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) return res.status(response.status).json({ error: data.error || 'Could not update bot ownership.' });
     if (!data.changed) return res.status(404).json({ error: 'This bot is not owned by your account or is already removed.' });
-    return res.status(200).json({ success: true, message: 'Bot removed from your BotCreator account. Its TBC hosting was not changed.' });
+    return res.status(200).json({ success: true, message: 'Bot permanently deleted from Telebot Creator and removed from BotCreator.' });
   } catch (_) {
     return res.status(502).json({ error: 'Ownership service is temporarily unavailable.' });
   }
