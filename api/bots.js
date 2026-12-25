@@ -44,6 +44,7 @@ async function readMcpResponse(response) {
 
 function createMcpClient(apiKey) {
   let sessionId = '';
+  let protocolVersion = '';
   let requestId = 0;
 
   async function request(method, params, notification = false) {
@@ -53,6 +54,7 @@ function createMcpClient(apiKey) {
       Accept: 'application/json, text/event-stream'
     };
     if (sessionId) headers['Mcp-Session-Id'] = sessionId;
+    if (protocolVersion) headers['MCP-Protocol-Version'] = protocolVersion;
 
     const body = { jsonrpc: '2.0', method };
     if (!notification) body.id = ++requestId;
@@ -87,6 +89,7 @@ function createMcpClient(apiKey) {
         clientInfo: { name: 'BotCreator-Vercel', version: '1.0.0' }
       });
       if (!result) throw new Error('TBC did not initialize the connection.');
+      protocolVersion = result.protocolVersion || '2025-03-26';
       await request('notifications/initialized', undefined, true);
     },
     callTool(name, args) {
