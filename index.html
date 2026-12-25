@@ -1159,6 +1159,11 @@ html.dark #miniapp .maseg button.on{color:#fff}
 .lg-otp input{position:absolute;inset:0;width:100%;opacity:0;font-size:16px}
 #login .lg-err{min-height:22px;margin-top:10px;font-size:13px;color:#ffe1e1}
 .lg-link{margin-top:14px;border:0;background:none;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.lg-gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:58px;margin-top:24px;border:0;border-radius:999px;background:#fff;color:#1c2027;font:600 16px Roboto,system-ui,sans-serif;cursor:pointer;transition:transform .15s}
+.lg-gbtn:active{transform:scale(.97)}
+.lg-gbtn svg{width:22px;height:22px;flex:none}
+.lg-or{display:flex;align-items:center;gap:12px;width:100%;margin:22px 0 6px;color:rgba(255,255,255,.8);font-size:14px}
+.lg-or span{flex:1;height:1px;background:rgba(255,255,255,.35)}
 @media (prefers-reduced-motion:reduce){#login,#login *,#login *::before{transition:none!important;animation:none!important}}
 @keyframes lg-eye{0%,93%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.08)}}
 #login #lg-logo .eye{animation:lg-eye 3.5s ease-in-out infinite!important}
@@ -1174,12 +1179,15 @@ html.dark #miniapp .maseg button.on{color:#fff}
 .lg-otp.bad{animation:lg-shake .4s}
 @keyframes lg-shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <div id="login" hidden>
   <section class="lg-view on" id="lg-enter">
     <div class="lg-badge" aria-hidden="true"><svg id="lg-logo" viewBox="0 0 280 300" role="img" aria-label="BotCreator logo"><path fill-rule="evenodd" d="M196.0 288.1L190.0 288.8L186.0 288.3L183.0 287.3L129.0 255.7L83.0 262.2L76.0 262.1L69.0 261.2L58.0 258.2L48.0 253.1L42.2 249.0L36.7 244.0L28.8 234.0L25.9 229.0L22.9 222.0L19.8 210.0L11.6 157.0L11.0 146.0L11.7 138.0L13.7 130.0L17.8 120.0L22.9 112.0L31.1 103.0L41.0 95.6L51.0 90.7L58.0 88.6L97.0 82.2L98.8 81.0L96.3 64.0L95.0 62.9L91.0 61.2L87.7 59.0L82.7 54.0L78.6 47.0L76.8 39.0L76.8 34.0L77.7 29.0L80.9 22.0L83.9 18.0L87.2 15.0L94.0 10.9L98.0 9.6L105.0 8.8L113.0 9.7L116.0 10.7L120.0 12.7L124.5 16.0L128.2 20.0L131.1 25.0L133.3 32.0L133.3 41.0L131.1 48.0L129.5 51.0L127.4 54.0L122.3 59.0L122.1 60.0L125.0 77.4L126.0 77.8L130.0 77.3L166.0 72.0L151.6 84.0L150.9 86.0L152.0 87.9L179.0 93.9L189.0 96.9L195.0 99.7L200.5 104.0L205.1 109.0L218.7 130.0L227.0 141.4L228.0 142.2L229.0 141.6L231.3 138.0L232.0 136.0L233.0 136.0L240.2 182.0L240.0 190.0L238.2 201.0L233.3 213.0L227.0 222.5L220.0 230.0L212.0 236.1L207.0 239.0L206.3 240.0L210.3 265.0L210.0 273.0L208.3 278.0L205.0 282.7L202.0 285.3ZM227.0 125.1L220.4 111.0L215.4 103.0L210.0 96.8L205.0 92.6L200.0 89.5L190.0 85.7L170.8 82.0L184.0 75.6L189.0 72.5L198.0 65.1L201.4 61.0L205.2 55.0L208.3 47.0L210.5 38.0L212.0 26.1L213.0 26.5L216.4 35.0L222.6 46.0L228.0 52.8L234.0 58.4L241.0 62.2L249.0 65.2L257.0 67.2L268.4 69.0L267.9 70.0L258.0 74.6L248.0 80.6L241.6 86.0L236.7 92.0L232.6 100.0L230.7 106.0L228.8 114.0ZM177.9 252.0L179.3 251.0L180.5 249.0L180.7 246.0L180.2 241.0L176.8 224.0L177.0 221.0L185.0 219.1L192.0 216.5L198.0 213.1L202.0 209.6L207.4 203.0L210.5 197.0L212.4 191.0L213.2 185.0L212.4 175.0L209.2 154.0L204.3 127.0L202.2 121.0L199.4 116.0L194.0 109.5L188.0 104.8L179.0 100.6L171.0 99.3L162.0 99.6L68.0 113.8L64.0 114.8L57.0 117.6L51.0 121.6L46.4 126.0L41.8 133.0L39.7 138.0L37.9 146.0L37.9 152.0L46.8 209.0L50.5 218.0L56.1 225.0L61.0 229.2L67.0 232.5L72.0 234.3L79.0 235.2L83.0 235.2L135.0 227.8L173.0 251.2L175.0 252.2Z"/><path class="eye" d="M161.0 179.1L157.0 179.6L152.0 179.2L147.5 177.0L143.6 173.0L141.1 167.0L139.8 159.0L139.1 153.0L139.8 148.0L141.5 145.0L143.5 143.0L148.0 140.5L169.0 137.5L173.0 137.7L176.0 138.6L180.0 140.6L183.0 143.0L187.1 149.0L189.5 159.0L189.8 163.0L189.1 167.0L185.6 172.0L181.0 175.1L175.0 177.1Z"/><path class="eye" d="M81.0 191.2L75.0 191.2L71.0 190.1L68.0 188.5L64.0 184.7L61.7 179.0L61.0 173.0L61.0 168.0L63.0 162.1L64.9 159.0L68.0 155.6L71.0 153.5L75.0 151.7L95.0 148.5L99.0 148.7L101.0 149.5L103.6 151.0L106.3 154.0L108.3 160.0L110.1 174.0L109.3 179.0L108.3 181.0L105.0 185.3L100.9 188.0Z"/></svg></div>
     <h2 id="lg-title">Create your account</h2>
     <p id="lg-sub">We’ll email you a 6-digit code. No password needed.</p>
     <div class="lg-tabs"><button type="button" class="on" data-m="signup">Sign up</button><button type="button" data-m="login">Log in</button></div>
+    <button type="button" class="lg-gbtn" id="lg-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.3l7.8 6C12.3 13.5 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7-10 7-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.2-13.6-9.9l-7.8 6C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+    <div class="lg-or"><span></span>or<span></span></div>
     <form class="lg-pill" id="lg-form" novalidate>
       <input id="lg-email" type="email" autocomplete="email" placeholder="Enter your email" aria-label="Email">
       <button id="lg-go" aria-label="Send code"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
@@ -1252,6 +1260,35 @@ window.bcLogin=(()=>{
   email.oninput=()=>{go.classList.toggle('ready',valid());$('lg-err').textContent=''};
   otp.oninput=()=>{otp.value=otp.value.replace(/\D/g,'').slice(0,6);boxes();if(otp.value.length===6)verify()};
   $('lg-resend').onclick=send;
+
+  // ---- Continue with Google ----
+  const GOOGLE_CLIENT_ID='1044083843366-liuk4s3am41gcojjsorn36m5k7nuavg8.apps.googleusercontent.com'; // <- paste your Client ID here
+  let gClient=null;
+  const gInit=()=>{
+    if(!window.google||!google.accounts||!google.accounts.oauth2)return false;
+    gClient=google.accounts.oauth2.initTokenClient({
+      client_id:GOOGLE_CLIENT_ID,
+      scope:'openid email profile',
+      callback:async r=>{
+        if(!r||r.error){$('lg-err').textContent='Google sign-in was cancelled.';return}
+        busy=true;$('lg-err').textContent='';
+        const pause=sleep(600);
+        try{
+          const d=await post('/api/auth/google',{access_token:r.access_token});
+          await pause;
+          try{localStorage.setItem('bc_session',JSON.stringify({email:d.email,session:d.session}))}catch(e){}
+          clearInterval(timer);$('lg-who').textContent=d.email;show('lg-ok');
+        }catch(e){await pause;$('lg-err').textContent=e.message}
+        busy=false;
+      },
+      error_callback:()=>{$('lg-err').textContent='Google sign-in failed. Please try again.'}
+    });
+    return true;
+  };
+  $('lg-google').onclick=()=>{
+    if(!gClient&&!gInit()){$('lg-err').textContent='Google is loading. Try again in a second.';return}
+    gClient.requestAccessToken({prompt:'select_account'});
+  };
   $('lg-back').onclick=()=>{clearInterval(timer);show('lg-enter')};
   root.querySelectorAll('.lg-tabs button').forEach(b=>b.onclick=()=>{
     mode=b.dataset.m;root.querySelectorAll('.lg-tabs button').forEach(x=>x.classList.toggle('on',x===b));
