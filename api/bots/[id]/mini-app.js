@@ -188,9 +188,18 @@ module.exports = async function handler(req, res) {
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
     const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})';
-    // Read before writing, even though the generated command name is unique.
-    const before = unwrap(await mcp.call('get_command', { botid, command }));
-    if (before && (typeof before === 'string' || before.code || before.source)) throw new Error('Temporary setup command already exists.');
+    // Check the command inventory and read the exact command before writing.
+    const listed = unwrap(await mcp.call('list_commands', { botid }));
+    const listedText = JSON.stringify(listed || {});
+    if (listedText.includes(command)) throw new Error('Temporary setup command already exists.');
+    const beforeRaw = await mcp.call('get_command', { botid, command });
+    if (beforeRaw && beforeRaw.isError) {
+      const detail = JSON.stringify(beforeRaw);
+      if (!/not found|does not exist|unknown command/i.test(detail)) throw new Error('Could not safely inspect the temporary setup command.');
+    } else {
+      const before = unwrap(beforeRaw);
+      if (before && (typeof before === 'string' || before.code || before.source)) throw new Error('Temporary setup command already exists.');
+    }
     unwrap(await mcp.call('validate_tpy', { code }));
     unwrap(await mcp.call('save_command', { botid, command, code, admin_only: false }));
     try {
