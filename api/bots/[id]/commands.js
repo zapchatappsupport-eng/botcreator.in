@@ -79,10 +79,7 @@ function namesFrom(value) {
     if (Array.isArray(value.items)) return namesFrom(value.items);
   }
   const txt = typeof value === 'string' ? value : JSON.stringify(value || {});
-  return txt.split('\n').map(line => {
-    const match = line.trim().match(/^(\/[A-Za-z0-9_]{1,32}|\.env)(?:\s|\||:|$)/);
-    return match ? match[1] : '';
-  }).filter(Boolean);
+  return (txt.match(/\\/[A-Za-z0-9_]{1,32}/g) || []).filter((name, index, all) => all.indexOf(name) === index);
 }
 
 module.exports = async function handler(req, res) {
