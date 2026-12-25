@@ -191,7 +191,17 @@ module.exports = async function handler(req, res) {
     const mcp = makeMcp(process.env.TBC_API_KEY);
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
-    const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})\nmenu = bot.getChatMenuButton()\nmenu_text = str(menu)\nif "web_app" not in menu_text or ' + JSON.stringify(appUrl) + ' not in menu_text:\n    raise ValueError("Telegram did not confirm the Mini App menu button.")';
+    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
+      'bot.setChatMenuButton(menu_button=menu_button)\n' +
+      'default_menu = bot.getChatMenuButton()\n' +
+      'default_text = str(default_menu)\n' +
+      'if "web_app" not in default_text or "Open" not in default_text or ' + JSON.stringify(appUrl) + ' not in default_text:\n' +
+      '    raise ValueError("Telegram default menu button read-back did not match the uploaded Mini App URL.")\n' +
+      'bot.setChatMenuButton(chat_id=u, menu_button=menu_button)\n' +
+      'chat_menu = bot.getChatMenuButton(chat_id=u)\n' +
+      'chat_text = str(chat_menu)\n' +
+      'if "web_app" not in chat_text or "Open" not in chat_text or ' + JSON.stringify(appUrl) + ' not in chat_text:\n' +
+      '    raise ValueError("Telegram chat menu button read-back did not match the uploaded Mini App URL.")';
     // Check the command inventory and read the exact command before writing.
     stage = 'Telebot Creator command inventory';
     const listed = unwrap(await mcp.call('list_commands', { botid }));
