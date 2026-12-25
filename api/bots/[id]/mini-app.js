@@ -206,36 +206,28 @@ module.exports = async function handler(req, res) {
       'if "web_app" not in chat_readback or "Open" not in chat_readback or ' + JSON.stringify(appUrl) + ' not in chat_readback:\n' +
       '    raise ValueError("Telegram did not confirm the current chat Mini App menu button.")\n' +
       'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')';
-    // Check the command inventory and read the exact command before writing.
-    stage = 'Telebot Creator command inventory';
-    const listed = unwrap(await mcp.call('list_commands', { botid }));
-    const listedText = JSON.stringify(listed || {});
-    if (listedText.includes(command)) throw new Error('Temporary setup command already exists.');
-    // The generated name is unique and was checked against the full command inventory above.
-    // TBC test_command expects the Telegram message text, including the leading slash.
+    // Keep a persistent, bot-specific setup command in TBC so the owner can
+    // inspect the generated TPY source. save_command is an upsert, so re-uploads
+    // safely replace this command with the latest Mini App URL.
+    stage = 'Telebot Creator command save';
     stage = 'Telebot Creator TPY validation';
     unwrap(await mcp.call('validate_tpy', { code }));
-    stage = 'Telebot Creator command save';
     unwrap(await mcp.call('save_command', { botid, command, code, admin_only: false }));
-    try {
-      stage = 'Telebot Creator webhook activation';
-      const botInfo = unwrap(await mcp.call('get_bot', { botid }));
-      const botState = String(botInfo && (botInfo.status || botInfo.state) || '').toLowerCase();
-      const stopped = botInfo && (botInfo.running === false || botInfo.is_running === false || botState === 'stopped' || botState === 'inactive');
-      if (stopped) unwrap(await mcp.call('start_bot', { botid }));
-      stage = 'Telegram menu-button activation and verification';
-      // test_command routes a synthetic update through the same webhook used by Telegram.
-      const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
-      const testText = JSON.stringify(tested || {});
-      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
-      // Require independent proof written only after both exact Telegram read-backs.
-      stage = 'Telegram menu-button proof read-back';
-      const proof = unwrap(await mcp.call('get_bot_data', { botid, name: verifyKey }));
-      const proofText = JSON.stringify(proof || {});
-      if (!proofText.includes(appUrl)) throw new Error('Telegram menu-button proof was not saved; setup did not complete the verified path.');
-    } finally {
-      try { await mcp.call('delete_command', { botid, command }); } catch (_) {}
-    }
+    stage = 'Telebot Creator webhook activation';
+    const botInfo = unwrap(await mcp.call('get_bot', { botid }));
+    const botState = String(botInfo && (botInfo.status || botInfo.state) || '').toLowerCase();
+    const stopped = botInfo && (botInfo.running === false || botInfo.is_running === false || botState === 'stopped' || botState === 'inactive');
+    if (stopped) unwrap(await mcp.call('start_bot', { botid }));
+    stage = 'Telegram menu-button activation and verification';
+    // test_command routes a synthetic update through the same webhook used by Telegram.
+    const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command });
+    const testText = JSON.stringify(tested || {});
+    if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
+    // Require independent proof written only after both exact Telegram read-backs.
+    stage = 'Telegram menu-button proof read-back';
+    const proof = unwrap(await mcp.call('get_bot_data', { botid, name: verifyKey }));
+    const proofText = JSON.stringify(proof || {});
+    if (!proofText.includes(appUrl)) throw new Error('Telegram menu-button proof was not saved; setup did not complete the verified path.');
     return send(res, 200, { success: true, appName, activated: true });
   } catch (error) {
     console.error('[mini-app] operation failed at stage:', stage, 'reason:', String(error && error.message || 'unknown').slice(0, 240));
