@@ -178,9 +178,20 @@ async function getOwnedBots(mcp, email) {
       const code = String(
         (envResult && (envResult.code || envResult.content || envResult.source)) || ''
       );
-      const marker = new RegExp('^\\s*' + OWNER_KEY + '\\s*=\\s*["\\']' +
-        email.replace(/[.*+?^{}()|[\]\\]/g, '\\$&') + '["\\']\\s*$', 'm');
-      if (!marker.test(code)) continue;
+      const ownerLine = code.split(/\r?\n/).find(line => {
+        const trimmed = line.trim();
+        return trimmed.startsWith(OWNER_KEY + '=') ||
+          trimmed.startsWith(OWNER_KEY + ' =');
+      });
+      if (!ownerLine) continue;
+      const ownerValue = ownerLine.slice(ownerLine.indexOf('=') + 1).trim();
+      let parsedOwner = '';
+      try {
+        parsedOwner = JSON.parse(ownerValue);
+      } catch (_) {
+        parsedOwner = ownerValue.replace(/^["']|["']$/g, '').trim();
+      }
+      if (parsedOwner !== email) continue;
       owned.push({
         id: botid,
         name: getBotName(bot),
