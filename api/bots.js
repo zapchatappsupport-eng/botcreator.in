@@ -74,11 +74,11 @@ function contentValue(result) {
 function responseText(value, depth = 0) {
   if (value == null || depth > 8) return '';
   if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.map(item => responseText(item, depth + 1)).filter(Boolean).join('\\n');
+  if (Array.isArray(value)) return value.map(item => responseText(item, depth + 1)).filter(Boolean).join('\n');
   if (typeof value !== 'object') return '';
   return ['message','text','error','content','structuredContent','result','bots']
     .map(key => value[key] === undefined ? '' : responseText(value[key], depth + 1))
-    .filter(Boolean).join('\\n');
+    .filter(Boolean).join('\n');
 }
 function extractBots(value, depth = 0) {
   if (!value || depth > 8) return [];
@@ -99,8 +99,8 @@ function extractBots(value, depth = 0) {
   }
   const textValue = typeof value === 'string' ? value : responseText(value);
   const bots = [];
-  for (const line of textValue.split(/\\r?\\n/)) {
-    const match = line.match(/^\\s*(\\d{3,})\\s+(@[A-Za-z0-9_]+)\\s+(.+?)\\s+\\[([^\\]]+)\\]\\s+(\\d+)\\s+users?\\s*$/i);
+  for (const line of textValue.split(/\r?\n/)) {
+    const match = line.match(/^\s*(\d{3,})\s+(@[A-Za-z0-9_]+)\s+(.+?)\s+\[([^\]]+)\]\s+(\d+)\s+users?\s*$/i);
     if (match) bots.push({ id: match[1], username: match[2], name: match[3].trim(), status: match[4].trim() });
   }
   return bots;
