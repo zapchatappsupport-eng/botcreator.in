@@ -282,7 +282,7 @@ module.exports = async function handler(req, res) {
     const toolList = await mcp.listTools();
     const available = (toolList && Array.isArray(toolList.tools))
       ? toolList.tools.map(tool => tool.name) : [];
-    if (!available.includes('create_bot') || !available.includes('get_command') || !available.includes('edit_command') || !available.includes('save_command')) {
+    if (!available.includes('create_bot') || !available.includes('get_command') || !available.includes('save_command')) {
       return send(res, 502, { error: 'TBC does not expose the required bot registration tools.' });
     }
 
@@ -334,16 +334,21 @@ module.exports = async function handler(req, res) {
         });
       }
     } else {
+      // .env is an upsert in TBC. Preserve all existing variables and write
+      // the ownership marker in one validated save, rather than using
+      // edit_command append on a command that may not exist yet.
       const marker = OWNER_KEY + ' = ' + JSON.stringify(session.email);
-      const marked = envMissing
-        ? await mcp.callTool('save_command', { botid, command: '.env', code: marker })
-        : await mcp.callTool('edit_command', {
-            botid, command: '.env',
-            append: (envCode && !envCode.endsWith('\n') ? '\n' : '') + marker
-          });
-      if (!marked || marked.isError) {
+      const preserved = envCode
+        .split(/\r?\n/)
+        .filter(line => !/^\s*FACTORY_OWNER_EMAIL\s*=/.test(line));
+      while (preserved.length && !preserved[preserved.length - 1].trim()) preserved.pop();
+      const nextEnv = preserved.concat(marker).join('\n');
+      const marked = await mcp.callTool('save_command', {
+        botid, command: '.env', code: nextEnv
+      });
+      if (!marked || marked.isError || marked.structuredContent?.isError) {
         return send(res, 502, {
-          error: 'The bot is registered in TBC, but website ownership could not be linked. Please contact support; do not register the bot again.',
+          error: 'TBC accepted the bot request, but BotCreator could not save its account ownership marker. The bot may already exist in TBC; refresh the TBC Bots page before retrying.',
           bot: { id: botid, name: name || telegramData.result.first_name || 'Telegram bot' }
         });
       }
