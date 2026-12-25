@@ -113,7 +113,10 @@ function contentValue(toolResult) {
 function findBotId(value, depth = 0) {
   if (!value || depth > 5) return '';
   if (typeof value === 'string') {
-    try { return findBotId(JSON.parse(value), depth + 1); } catch (_) { return ''; }
+    try { return findBotId(JSON.parse(value), depth + 1); } catch (_) {
+      const match = value.match(/\\bbot(?:id|_id)?\\s*[:#=]?\\s*([0-9]{3,})/i);
+      return match ? match[1] : '';
+    }
   }
   if (Array.isArray(value)) {
     for (const item of value) {
