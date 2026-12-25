@@ -114,12 +114,12 @@ function contentValue(toolResult) {
 }
 
 function responseText(value, depth = 0) {
-  if (value == null || depth > 5) return '';
+  if (value == null || depth > 8) return '';
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.map(item => responseText(item, depth + 1)).filter(Boolean).join('\n');
   if (typeof value !== 'object') return '';
   const parts = [];
-  for (const key of ['message', 'text', 'error', 'content', 'structuredContent', 'result']) {
+  for (const key of ['message', 'text', 'error', 'content', 'structuredContent', 'result', 'bots']) {
     if (value[key] !== undefined) {
       const part = responseText(value[key], depth + 1);
       if (part) parts.push(part);
@@ -128,33 +128,41 @@ function responseText(value, depth = 0) {
   return parts.join('\n');
 }
 
-function extractBots(value) {
-  if (Array.isArray(value)) return value;
-  if (value && Array.isArray(value.bots)) return value.bots;
-  if (value && value.result) return extractBots(value.result);
-  if (value && value.structuredContent) return extractBots(value.structuredContent);
-
-  // Some TBC MCP responses return list_bots as readable text instead of JSON.
-  const textValue = typeof value === 'string'
-    ? value
-    : value && typeof value.message === 'string' ? value.message
-    : value && typeof value.text === 'string' ? value.text
-    : '';
+function extractBots(value, depth = 0) {
+  if (!value || depth > 8) return [];
+  if (Array.isArray(value)) {
+    const direct = value.filter(item => item && typeof item === 'object' &&
+      (item.botid || item.bot_id || item.botId || item.id) &&
+      (item.username || item.name));
+    if (direct.length) return direct;
+    return value.flatMap(item => extractBots(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value.bots)) return extractBots(value.bots, depth + 1);
+    for (const key of ['structuredContent', 'result', 'content', 'message', 'text']) {
+      if (value[key] !== undefined) {
+        const found = extractBots(value[key], depth + 1);
+        if (found.length) return found;
+      }
+    }
+  }
+  // TBC may return a plain text inventory inside nested MCP content blocks.
+  const textValue = typeof value === 'string' ? value : responseText(value);
   if (!textValue) return [];
-
   const bots = [];
   for (const line of textValue.split(/\r?\n/)) {
     const match = line.match(/^\s*(\d{3,})\s+(@[A-Za-z0-9_]+)\s+(.+?)\s+\[([^\]]+)\]\s+(\d+)\s+users?\s*$/i);
-    if (!match) continue;
-    bots.push({
-      id: match[1],
-      username: match[2],
-      name: match[3].trim(),
-      status: match[4].trim(),
-      users: Number(match[5])
-    });
+    if (match) bots.push({ id: match[1], username: match[2], name: match[3].trim(), status: match[4].trim(), users: Number(match[5]) });
   }
   return bots;
+}
+
+function findExactBot(value, botId, username) {
+  const wanted = String(username || '').replace(/^@/, '').toLowerCase();
+  return extractBots(value).find(bot =>
+    getBotId(bot) === String(botId) &&
+    String(bot.username || '').replace(/^@/, '').toLowerCase() === wanted
+  ) || null;
 }
 
 function extractCommandCode(value) {
@@ -274,7 +282,7 @@ module.exports = async function handler(req, res) {
     const toolList = await mcp.listTools();
     const available = (toolList && Array.isArray(toolList.tools))
       ? toolList.tools.map(tool => tool.name) : [];
-    if (!available.includes('create_bot') || !available.includes('get_command') || !available.includes('edit_command')) {
+    if (!available.includes('create_bot') || !available.includes('get_command') || !available.includes('edit_command') || !available.includes('save_command')) {
       return send(res, 502, { error: 'TBC does not expose the required bot registration tools.' });
     }
 
@@ -297,47 +305,55 @@ module.exports = async function handler(req, res) {
       return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
     }
 
-    // Telegram's getMe response is the authoritative bot ID. Verify that exact ID
-    // directly with TBC first; do not depend on list_bots formatting or create_bot's
-    // MCP response envelope (which can vary between structured and text responses).
+    // TBC create_bot may return before its inventory is immediately consistent.
+    // Verify the exact bot through get_bot, then retry list_bots briefly. A matching
+    // Telegram ID + username in this account is sufficient; never ask users to transfer
+    // a bot that TBC has already imported.
     const botid = telegramBotId;
+    const wantedUsername = telegramUsername.replace(/^@/, '').toLowerCase();
     let confirmedInAccount = false;
-    try {
-      const direct = await mcp.callTool('get_bot', { botid });
-      const directValue = contentValue(direct);
-      const directText = responseText(directValue).toLowerCase();
-      const hasData = !!directValue &&
-        (typeof directValue === 'string' ? !!directValue.trim() :
-          Array.isArray(directValue) ? directValue.length > 0 :
-          typeof directValue === 'object' ? Object.keys(directValue).length > 0 : true);
-      confirmedInAccount = !!direct && !direct.isError && hasData &&
-        !/(bot\s+)?(not found|does not exist|unknown bot|no such bot)/i.test(directText);
-    } catch (_) {
-      // Fall back to an exact username + Telegram ID match in the account inventory.
+    const directTool = available.includes('get_bot');
+    if (directTool) {
+      try {
+        const direct = await mcp.callTool('get_bot', { botid });
+        const directValue = contentValue(direct);
+        const directBot = findExactBot(directValue, botid, wantedUsername);
+        if (directBot) confirmedInAccount = true;
+        if (directValue && typeof directValue === 'object' &&
+            String(directValue.botid || directValue.bot_id || directValue.botId || directValue.id || '') === botid &&
+            String(directValue.username || '').replace(/^@/, '').toLowerCase() === wantedUsername) {
+          confirmedInAccount = true;
+        }
+      } catch (_) {}
     }
 
-    if (!confirmedInAccount) {
-      const listed = contentValue(await mcp.callTool('list_bots', {}));
-      const match = extractBots(listed).find(bot =>
-        String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername &&
-        getBotId(bot) === telegramBotId
-      );
-      confirmedInAccount = !!match;
+    for (let attempt = 0; !confirmedInAccount && attempt < 4; attempt++) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 700));
+      const listed = await mcp.callTool('list_bots', {});
+      const listedValue = contentValue(listed);
+      confirmedInAccount = !!findExactBot(listedValue, botid, wantedUsername);
+      if (!confirmedInAccount) {
+        const rawText = responseText(listed).toLowerCase();
+        confirmedInAccount = rawText.includes(botid) &&
+          rawText.includes(wantedUsername);
+      }
     }
 
     if (!confirmedInAccount) {
       return send(res, 409, {
-        error: 'Telegram accepted this token, but the bot is not visible in the selected Telebot Creator hosting account. If it is already hosted in another TBC account, transfer it to the selected account first. No ownership changes were made.',
-        verification: 'telegram_validated_tbc_account_not_confirmed'
+        error: 'Telebot Creator has not confirmed this bot in the Das JD hosting account yet. Refresh Bots in a few seconds; do not register it again.',
+        verification: 'tbc_confirmation_pending'
       });
     }
 
-    // Read the existing .env first and append the ownership marker without replacing user settings.
-    const envResult = contentValue(await mcp.callTool('get_command', {
-      botid,
-      command: '.env'
-    }));
+    // Link the bot to this signed-in website account. New TBC bots may not have
+    // an .env command yet, so create it safely; otherwise append without overwriting.
+    let envResult = null;
+    try {
+      envResult = contentValue(await mcp.callTool('get_command', { botid, command: '.env' }));
+    } catch (_) {}
     const envCode = extractCommandCode(envResult);
+    const envMissing = /command\s+['"]?\.env['"]?\s+not found/i.test(responseText(envResult));
     const ownerPattern = /^\s*FACTORY_OWNER_EMAIL\s*=/m;
     if (ownerPattern.test(envCode)) {
       const existingOwnerLine = envCode.split(/\r?\n/).find(line =>
@@ -353,14 +369,15 @@ module.exports = async function handler(req, res) {
       }
     } else {
       const marker = OWNER_KEY + ' = ' + JSON.stringify(session.email);
-      const marked = await mcp.callTool('edit_command', {
-        botid,
-        command: '.env',
-        append: (envCode && !envCode.endsWith('\n') ? '\n' : '') + marker
-      });
+      const marked = envMissing
+        ? await mcp.callTool('save_command', { botid, command: '.env', code: marker })
+        : await mcp.callTool('edit_command', {
+            botid, command: '.env',
+            append: (envCode && !envCode.endsWith('\n') ? '\n' : '') + marker
+          });
       if (!marked || marked.isError) {
         return send(res, 502, {
-          error: 'The bot is registered and verified in TBC, but website ownership could not be linked. Contact support before retrying.',
+          error: 'The bot is registered in TBC, but website ownership could not be linked. Please contact support; do not register the bot again.',
           bot: { id: botid, name: name || telegramData.result.first_name || 'Telegram bot' }
         });
       }
