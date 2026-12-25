@@ -183,7 +183,7 @@ function main(){
  <div class="step"><h4>2. Upload your file</h4><label class="drop"><input type="file" id="file" accept=".zip,.html,.htm" hidden><span class="ic">${S_('up')}</span><b>Tap to upload</b><small>ZIP or HTML, up to 10 MB</small></label>
  ${M.file?`<div class="chip">${S_('file')}<span class="tx"><b>${e(M.file.name)}</b><small>${(M.file.size/1048576).toFixed(2)} MB</small></span><button data-a="mclear" aria-label="Remove file">${S_('x')}</button></div>`:''}</div>
  <div class="step"><h4>3. Name your app</h4><input class="field" id="mn" aria-label="Mini app name" placeholder="My Mini App" maxlength="40" value="${e(M.name)}"></div>
- <p class="err" role="status">${e(M.msg)}</p><button class="cta" data-a="mcreate">Create Mini App</button>
+ <p class="err" role="status">${e(M.msg)}</p><button class="cta" data-a="mcreate" ${M.busy?"disabled aria-busy=\"true\"":""}>${M.busy?"Creating Mini App… <span class=\"bc-spin\"></span>":"Create Mini App"}</button>
  ${apps.length?`<h4>Your Mini Apps</h4><div class="grp">${apps.map(b=>`<div class="it">${av(b)}<span class="tx"><b>${e(b.appName)}</b><small>@${e(b.u)}</small></span><span class="sta">Active</span></div>`).join('')}</div>`:''}`;
  $('#s-settings').innerHTML=hdr('Settings')+`<h4>API &amp; MCP</h4><div class="box">${row('api','API Credentials','Your personal API key')}${row('mcp','Connect AI (MCP)','ChatGPT, Claude, Gemini and others')}</div>
  <h4>Security &amp; Privacy</h4><div class="box">${row('fa','Two-Factor Authentication','',S.fa?'On':'Off')}${row('pass','Change Password')}${row('mail','Change Email / Transfer Account')}</div>
@@ -284,11 +284,13 @@ document.addEventListener('click',async ev=>{
  if(a=='mclose'){$('.bs').classList.remove('vis');return}
  if(a=='mclear'){S.m.file=null;main();return}
  if(a=='mcreate'){const M=S.m,x=M.bot;
+  if(M.busy)return;
   M.msg=!x?'Choose a bot first.':!M.file?'Upload a file first.':!M.name.trim()?'Enter an app name.':'';
   if(M.msg){main();return}
   const fd=new FormData();fd.append('file',M.file);fd.append('name',M.name.trim());fd.append('type',M.type);
-  M.msg='Uploading…';main();
+  M.busy=true;M.msg='Preparing Mini App…';main();
   const ok=await sync(()=>call('POST',`/bots/${x.id}/mini-app`,null,fd));
+  M.busy=false;
   if(ok){M.file=null;M.name='';M.bot=null;M.msg='✓ Mini app activated'}else M.msg='';
   main();return}
  if(a=='mtype'){if(S.m.type!=t.dataset.k){S.m.type=t.dataset.k;S.m.file=null}S.m.msg='';main();return}
