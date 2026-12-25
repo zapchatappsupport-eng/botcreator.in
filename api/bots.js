@@ -220,7 +220,7 @@ module.exports = async function handler(req, res) {
         if (match) botid = getBotId(match);
       } catch (_) {}
     }
-    if (!/^\\d{3,}$/.test(botid)) {
+    if (!/^\d{3,}$/.test(botid)) {
       return send(res, 502, { error: 'TBC accepted the registration, but its bot ID is not confirmed yet. Refresh Bots before retrying.' });
     }
     try {
