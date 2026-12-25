@@ -192,20 +192,16 @@ module.exports = async function handler(req, res) {
     await mcp.init();
     // Telegram command names must use lowercase letters, digits and underscores only.
     // Keep the trigger stable, valid and unique per bot (no hyphen from the Blob path).
-    const command = 'miniappsetup' + botid;
+    const command = '/miniappsetup' + botid;
     const verifyKey = 'mini_app_menu_verify_' + botid;
-    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
-      // Set both the bot-wide default and the current Telegram chat. A per-chat
-      // menu-button override takes precedence over the global default.
-      'global_set = bot.setChatMenuButton(menu_button=menu_button)\n' +
-      'chat_set = bot.setChatMenuButton(chat_id=u, menu_button=menu_button)\n' +
-      'global_readback = str(bot.getChatMenuButton())\n' +
-      'chat_readback = str(bot.getChatMenuButton(chat_id=u))\n' +
-      'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\n' +
-      '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\n' +
-      'if "web_app" not in chat_readback or "Open" not in chat_readback or ' + JSON.stringify(appUrl) + ' not in chat_readback:\n' +
-      '    raise ValueError("Telegram did not confirm the current chat Mini App menu button.")\n' +
-      'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')';
+    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\\n' +
+      // Set the bot-wide default. This works for every private chat and avoids
+      // a per-chat lookup that can fail when Telegram has no chat record yet.
+      'global_set = bot.setChatMenuButton(menu_button=menu_button)\\n' +
+      'global_readback = str(bot.getChatMenuButton())\\n' +
+      'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\\n' +
+      '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\\n' +
+      'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')'
     // Keep a persistent, bot-specific setup command in TBC so the owner can
     // inspect the generated TPY source. save_command is an upsert, so re-uploads
     // safely replace this command with the latest Mini App URL.
@@ -220,7 +216,7 @@ module.exports = async function handler(req, res) {
     if (stopped) unwrap(await mcp.call('start_bot', { botid }));
     stage = 'Telegram menu-button activation and verification';
     // test_command routes a synthetic update through the same webhook used by Telegram.
-    const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
+    const tested = unwrap(await mcp.call('test_command', { botid, command }));
     const testText = JSON.stringify(tested || {});
     if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
     // Require independent proof written only after both exact Telegram read-backs.
