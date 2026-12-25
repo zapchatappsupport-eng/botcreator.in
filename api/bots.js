@@ -117,7 +117,10 @@ function findBotId(value, depth = 0) {
   if (!value || depth > 5) return '';
   if (typeof value === 'string') {
     try { return findBotId(JSON.parse(value), depth + 1); } catch (_) {
-      const match = value.match(/\bbot\s*(?:id|_id)?\s*[:#=]?\s*([0-9]{3,})/i) || value.match(/\bid\s*[:#=]\s*([0-9]{3,})/i);
+      const match = value.match(/\bbot\s*(?:with\s*)?(?:id|_id)\s*(?:(?:is|:|=|#)\s*)?([0-9]{3,})/i) ||
+        value.match(/\bid\s*(?:(?:is|:|=|#)\s*)([0-9]{3,})/i) ||
+        value.match(/\bcreated\s+(?:successfully\s+)?(?:bot\s+)?(?:id\s*)?(?:is\s*)?([0-9]{3,})/i) ||
+        (/^\s*[0-9]{3,}\s*$/.test(value) ? [value, value.trim()] : null);
       return match ? match[1] : '';
     }
   }
