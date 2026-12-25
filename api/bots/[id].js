@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) return res.status(response.status).json({ error: data.error || 'Could not update bot ownership.' });
     if (!data.changed) return res.status(404).json({ error: 'This bot is not owned by your account or is already removed.' });
-    return res.status(200).json({ success: true, message: 'Bot permanently deleted from Telebot Creator and removed from BotCreator.' });
+    return res.status(200).json({ success: true, message: 'Bot removed from BotCreator. Its Telebot Creator hosting record was not changed.' });
   } catch (_) {
     return res.status(502).json({ error: 'Ownership service is temporarily unavailable.' });
   }
