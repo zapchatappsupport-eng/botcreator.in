@@ -101,7 +101,7 @@ const EMPTY={n:'',u:'',on:false,cmd:[],env:[],code:'',desc:'',stats:null};
 const S={bots:[],creators:[],tpl:[],loadErr:'',newKey:'',key:'',
  f:0,q:'',tab:'live',name:'',user:'',pub:false,fa:false,pfp:'',
  m:{bot:null,type:'zip',file:null,name:'',msg:''}};
-let page=null,curId=null,edit=-1;
+let page=null,curId=null,edit=-1,generatedCommandCode='';\nfunction buildReplyCode(reply){return 'bot.sendMessage('+JSON.stringify(String(reply))+')'}
 const st=document.createElement('style');
 st.textContent='.banner{margin:14px 0 0;padding:14px 16px;border-radius:18px;background:#fff3c4;color:#6b4a00;font-weight:700;font-size:13.5px;line-height:1.4}.banner button{margin-top:8px;font-weight:800;text-decoration:underline}.toast{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-12px);width:calc(100% - 32px);max-width:440px;padding:13px 16px;border-radius:16px;background:#12103a;color:#fff;font-weight:700;font-size:14px;box-shadow:0 10px 30px #12103a40;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}.toast.success{background:#15803d;box-shadow:0 10px 30px #15803d40}.toast.on{opacity:1;transform:translate(-50%,0)}';
 st.textContent+='html.intro-on .app{visibility:hidden}html.intro-on,html.intro-on body{background:#3a2ffb}#gate{position:fixed;inset:0;left:0;right:0;margin:0 auto;width:100%;max-width:480px;height:100%;border:0;z-index:9999;background:#3a2ffb}';
@@ -222,7 +222,7 @@ const P={
  community:()=>['Find Creators',inp('a','Search username')+btn('findc','Search')+`<div class="box" style="margin-top:12px">${S.creators.map((c,i)=>row('clone',e(c.name),e(c.kind||'Template'),'Clone',i)).join('')||'<p class="note">Search a creator username to see their templates.</p>'}</div>`],
  clone:()=>{const c=S.creators[edit]||{name:''};return ['Clone Template',inp('tok','Your own bot token','','password')+inp('bn','New bot name',c.name)+btn('doclone','Create My Copy')+'<p class="note" id="err">You get a separate bot. The creator’s secrets are not copied.</p>']}
 };
-function show(p){page=p;const [t,c]=P[p](cur()||EMPTY);const s=$('.sheet');s.innerHTML=`<div class="hd"><button class="round" data-a="back" aria-label="Back">${S_('back')}</button><b>${t}</b></div>${c}`;s.hidden=false;s.scrollTop=0}
+function show(p){page=p;const [t,c]=P[p](cur()||EMPTY);const s=$('.sheet');s.innerHTML=`<div class="hd"><button class="round" data-a="back" aria-label="Back">${S_('back')}</button><b>${t}</b></div>${c}`;if(p==='cmd')generatedCommandCode=buildReplyCode($('#cr')?.value||'');s.hidden=false;s.scrollTop=0}
 function close(){page=null;$('.sheet').hidden=true;main()}
 
 /* ---------- events ---------- */
@@ -250,7 +250,7 @@ document.addEventListener('click',async ev=>{
  if(a=='del'){if(!cur())return;if(t.textContent!=='Tap again to permanently delete from TBC'){t.textContent='Tap again to permanently delete from TBC';return}if(await sync(()=>call('DELETE',`/bots/${b.id}`))){close();toast('Bot permanently deleted from TBC.','success')}return}
  if(a=='nc'){edit=-1;show('cmd');return}
  if(a=='ec'){edit=i;const c=b.cmd[edit];if(!c)return;const r=await guard(()=>call('GET',`/bots/${b.id}/commands?command=${encodeURIComponent(c.command)}`));if(!r)return;b.cmd[edit]={...c,reply:r.reply||'',code:r.code||''};show('cmd');return}
- if(a=='savec'){const cn=val('cn'),reply=$('#cr').value;if(!/^\/?[A-Za-z0-9_]{1,32}$/.test(cn)||!reply.trim())return toast('Enter a valid command name and reply text.');if(reply.length>4000)return toast('Reply is too long (maximum 4,000 characters).');const old=edit>=0?b.cmd[edit]:null;const payload={command:cn.startsWith('/')?cn:'/'+cn,reply,expectedCode:old?old.code:null};const r=await guard(()=>call(edit<0?'POST':'PUT',`/bots/${b.id}/commands`,payload));if(r){const x=await guard(()=>call('GET',`/bots/${b.id}/commands`));if(x)b.cmd=x.commands||[];show('cmds')}return}
+ if(a=='savec'){const cn=val('cn'),reply=$('#cr').value;if(!/^\/?[A-Za-z0-9_]{1,32}$/.test(cn)||!reply.trim())return toast('Enter a valid command name and reply text.');if(reply.length>4000)return toast('Reply is too long (maximum 4,000 characters).');const old=edit>=0?b.cmd[edit]:null;generatedCommandCode=buildReplyCode(reply);const payload={command:cn.startsWith('/')?cn:'/'+cn,reply,code:generatedCommandCode,expectedCode:old?old.code:null};const r=await guard(()=>call(edit<0?'POST':'PUT',`/bots/${b.id}/commands`,payload));if(r){const x=await guard(()=>call('GET',`/bots/${b.id}/commands`));if(x)b.cmd=x.commands||[];show('cmds')}return}
  if(a=='delc'){const c=b.cmd[edit];if(!c)return;const r=await guard(()=>call('DELETE',`/bots/${b.id}/commands?command=${encodeURIComponent(c.command)}`));if(r){const x=await guard(()=>call('GET',`/bots/${b.id}/commands`));if(x)b.cmd=x.commands||[];show('cmds')}return}
  if(a=='nv'||a=='ev'){edit=a=='nv'?-1:i;show('vr');return}
  if(a=='savev'){const k=val('vk'),v=val('vv');if(!k)return;
@@ -292,7 +292,7 @@ document.addEventListener('click',async ev=>{
   main();return}
  if(a=='mtype'){if(S.m.type!=t.dataset.k){S.m.type=t.dataset.k;S.m.file=null}S.m.msg='';main();return}
 });
-document.addEventListener('input',ev=>{if(ev.target.id=='mn')S.m.name=ev.target.value;if(ev.target.id=='q'){S.q=ev.target.value;$('#bl').innerHTML=botList()}});
+document.addEventListener('input',ev=>{if(ev.target.id=='mn')S.m.name=ev.target.value;if(ev.target.id=='cr'&&page==='cmd')generatedCommandCode=buildReplyCode(ev.target.value);if(ev.target.id=='q'){S.q=ev.target.value;$('#bl').innerHTML=botList()}});
 document.addEventListener('change',async ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;
  if(ev.target.id=='file'){const ok=/\.(zip|html?)$/i.test(f.name)&&f.size<=10485760;if(ok)S.m.type=/\.zip$/i.test(f.name)?'zip':'html';S.m.file=ok?f:null;S.m.msg=ok?'':'Choose a ZIP or HTML file up to 10 MB.';main()}
  if(ev.target.id=='pfp'){const fd=new FormData();fd.append('photo',f);await sync(()=>call('POST','/me/photo',null,fd));main()}
