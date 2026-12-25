@@ -130,12 +130,13 @@ function zipFiles(file) {
   if (total > MAX_EXPANDED) throw new Error('Expanded ZIP is larger than 40 MB.');
   const indexes = entries.filter(name => /(^|\/)index\.html?$/i.test(name)).sort((a,b) => a.length-b.length);
   if (!indexes.length) throw new Error('ZIP must contain an index.html file.');
-  const index = indexes[0];
-  const base = index.slice(0, index.lastIndexOf('/') + 1);
-  const selected = entries.filter(name => name.startsWith(base)).map(name => ({ path: name.slice(base.length), data: Buffer.from(archive[name]) }))
+  // Preserve the archive's directory tree. Moving a nested index.html to the
+  // root breaks ../asset references used by many exported websites.
+  const indexPath = indexes[0];
+  const selected = entries.map(name => ({ path: name, data: Buffer.from(archive[name]) }))
     .filter(x => safePath(x.path));
-  if (!selected.some(x => /^index\.html?$/i.test(x.path))) throw new Error('ZIP index.html could not be found.');
-  return selected;
+  if (!selected.some(x => x.path.toLowerCase() === indexPath.toLowerCase())) throw new Error('ZIP index.html could not be found.');
+  return { files: selected, indexPath };
 }
 
 module.exports = async function handler(req, res) {
@@ -174,18 +175,25 @@ module.exports = async function handler(req, res) {
     stage = 'file storage';
     // One stable Blob path per bot: re-uploads replace the existing Mini App instead of creating new URLs.
     const appId = 'bot-' + botid;
-    let files;
-    if (extension === 'zip') files = zipFiles(upload.file);
-    else files = [{ path: 'index.html', data: upload.file.data }];
+    let files, indexPath = 'index.html';
+    if (extension === 'zip') {
+      const unpacked = zipFiles(upload.file);
+      files = unpacked.files;
+      indexPath = unpacked.indexPath;
+    } else files = [{ path: 'index.html', data: upload.file.data }];
     let appUrl = '';
     for (const item of files) {
       const result = await put('mini-apps/' + appId + '/' + item.path, item.data, {
         access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: mime(item.path),
         token: process.env.BLOB_READ_WRITE_TOKEN
       });
-      if (/^index\.html?$/i.test(item.path)) appUrl = result.url;
+      // Confirm every uploaded file is actually publicly served before we
+      // publish its URL to Telegram. This catches storage/ACL/path failures.
+      const hosted = await fetch(result.url, { method: 'HEAD', redirect: 'follow' });
+      if (!hosted.ok) throw new Error('Public hosting check failed for ' + item.path + ' (' + hosted.status + ').');
+      if (item.path.toLowerCase() === indexPath.toLowerCase()) appUrl = result.url;
     }
-    if (!/^https:\/\//i.test(appUrl)) throw new Error('Mini App URL was not created.');
+    if (!/^https:\/\//i.test(appUrl)) throw new Error('Mini App index.html was not hosted.');
 
     stage = 'Telebot Creator connection';
     const mcp = makeMcp(process.env.TBC_API_KEY);
