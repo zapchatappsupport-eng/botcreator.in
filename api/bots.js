@@ -302,10 +302,10 @@ module.exports = async function handler(req, res) {
     const envCode = String(
       (envResult && (envResult.code || envResult.source || envResult.content)) || ''
     );
-    const ownerPattern = /^\\s*FACTORY_OWNER_EMAIL\\s*=/m;
+    const ownerPattern = /^\s*FACTORY_OWNER_EMAIL\s*=/m;
     if (ownerPattern.test(envCode)) {
-      const existingOwnerLine = envCode.split(/\\r?\\n/).find(line =>
-        /^\\s*FACTORY_OWNER_EMAIL\\s*=/.test(line)
+      const existingOwnerLine = envCode.split(/\r?\n/).find(line =>
+        /^\s*FACTORY_OWNER_EMAIL\s*=/.test(line)
       ) || '';
       const existingOwner = existingOwnerLine.slice(existingOwnerLine.indexOf('=') + 1).trim()
         .replace(/^["']|["']$/g, '');
@@ -320,7 +320,7 @@ module.exports = async function handler(req, res) {
       const marked = await mcp.callTool('edit_command', {
         botid,
         command: '.env',
-        append: (envCode && !envCode.endsWith('\\n') ? '\\n' : '') + marker
+        append: (envCode && !envCode.endsWith('\n') ? '\n' : '') + marker
       });
       if (!marked || marked.isError) {
         return send(res, 502, {
