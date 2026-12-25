@@ -210,18 +210,34 @@ module.exports = async function handler(req, res) {
       return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
     }
 
-    let botid = botIdFromCreated(created);
-    if (!botid) {
+    // TBC inventory is the source of truth. A numeric ID in create_bot's
+    // response is not enough: deleted, paused, or not-yet-imported bots must
+    // never be reported as successfully registered or written to ownership.
+    let confirmedBot = null;
+    let inventoryError = false;
+    for (let attempt = 0; attempt < 4 && !confirmedBot; attempt++) {
       try {
         const inventory = await mcp.callTool('list_bots', {});
         const match = extractBots(inventory).find(bot =>
           String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername
         );
-        if (match) botid = getBotId(match);
-      } catch (_) {}
+        if (match) confirmedBot = match;
+      } catch (_) {
+        inventoryError = true;
+      }
+      if (!confirmedBot && attempt < 3) await new Promise(resolve => setTimeout(resolve, 1000));
     }
-    if (!/^\d{3,}$/.test(botid)) {
-      return send(res, 502, { error: 'TBC accepted the registration, but its bot ID is not confirmed yet. Refresh Bots before retrying.' });
+    const botid = confirmedBot ? getBotId(confirmedBot) : '';
+    if (!/^\\d{3,}$/.test(botid)) {
+      return send(res, 502, { error: inventoryError
+        ? 'TBC inventory could not be verified. The bot was not added to your BotCreator account.'
+        : 'TBC received the request, but the bot is not present in the selected hosting account. No ownership was saved.' });
+    }
+    const tbcStatus = String(confirmedBot.status || confirmedBot.state || '').toLowerCase();
+    if (/deleted|recycle|paused|stopped|stop|suspend/.test(tbcStatus) || !isRunning(confirmedBot)) {
+      return send(res, 409, { error: /deleted|recycle/.test(tbcStatus)
+        ? 'TBC has this bot in its Recycle Bin. Restore it in TBC first; BotCreator has not confirmed an active registration.'
+        : 'TBC lists this bot as paused or stopped. Start it in TBC first; BotCreator has not confirmed an active registration.' });
     }
     try {
       await ownershipRequest('POST', session.email, {
