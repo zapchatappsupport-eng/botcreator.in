@@ -257,6 +257,17 @@ module.exports = async function handler(req, res) {
       return send(res, 502, { error: 'TBC does not expose the required bot registration tools.' });
     }
 
+    // Verify the token independently with Telegram before asking TBC to import it.
+    const telegramResponse = await fetch('https://api.telegram.org/bot' + token + '/getMe');
+    let telegramData;
+    try { telegramData = await telegramResponse.json(); } catch (_) { telegramData = null; }
+    if (!telegramResponse.ok || !telegramData || telegramData.ok !== true ||
+        !telegramData.result || !telegramData.result.is_bot || !telegramData.result.id) {
+      return send(res, 422, { error: 'Telegram rejected this bot token. Check the token from BotFather.' });
+    }
+    const telegramBotId = String(telegramData.result.id);
+    const telegramUsername = String(telegramData.result.username || '').toLowerCase();
+
     const created = await mcp.callTool('create_bot', {
       bot_token: token,
       ...(name ? { bot_name: name } : {})
@@ -265,31 +276,68 @@ module.exports = async function handler(req, res) {
       return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
     }
 
-    const createdData = contentValue(created);
-    const botid = findBotId(createdData);
-    if (!botid) {
+    // TBC documents create_bot as returning botid. Confirm that ID against Telegram.
+    let botid = findBotId(contentValue(created));
+    if (botid !== telegramBotId) {
+      // If the MCP response shape differs, resolve the exact bot through TBC's own inventory.
+      const listed = contentValue(await mcp.callTool('list_bots', {}));
+      const match = extractBots(listed).find(bot =>
+        String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername &&
+        getBotId(bot) === telegramBotId
+      );
+      if (match) botid = getBotId(match);
+    }
+    if (botid !== telegramBotId) {
       return send(res, 502, {
-        error: 'TBC responded, but the new bot ID could not be confirmed. Please refresh Bots before retrying.'
+        error: 'TBC received the registration request, but its bot inventory did not yet confirm the Telegram bot ID. Refresh Bots before retrying.',
+        verification: 'telegram_token_validated'
       });
     }
 
-    const ownerCode = OWNER_KEY + ' = ' + JSON.stringify(session.email);
-    const marked = await mcp.callTool('save_command', {
+    // Read the existing .env first and append the ownership marker without replacing user settings.
+    const envResult = contentValue(await mcp.callTool('get_command', {
       botid,
-      command: '.env',
-      code: ownerCode
-    });
-    if (!marked || marked.isError) {
-      return send(res, 502, {
-        error: 'The bot was created, but its account ownership marker could not be saved. Contact support before retrying.',
-        bot: { id: botid, name: name || 'Telegram bot' }
+      command: '.env'
+    }));
+    const envCode = String(
+      (envResult && (envResult.code || envResult.source || envResult.content)) || ''
+    );
+    const ownerPattern = /^\\s*FACTORY_OWNER_EMAIL\\s*=/m;
+    if (ownerPattern.test(envCode)) {
+      const existingOwnerLine = envCode.split(/\\r?\\n/).find(line =>
+        /^\\s*FACTORY_OWNER_EMAIL\\s*=/.test(line)
+      ) || '';
+      const existingOwner = existingOwnerLine.slice(existingOwnerLine.indexOf('=') + 1).trim()
+        .replace(/^["']|["']$/g, '');
+      if (existingOwner !== session.email) {
+        return send(res, 409, {
+          error: 'This bot is already linked to a different website account. Contact support.',
+          bot: { id: botid, name: name || telegramData.result.first_name || 'Telegram bot' }
+        });
+      }
+    } else {
+      const marker = OWNER_KEY + ' = ' + JSON.stringify(session.email);
+      const marked = await mcp.callTool('edit_command', {
+        botid,
+        command: '.env',
+        append: (envCode && !envCode.endsWith('\\n') ? '\\n' : '') + marker
       });
+      if (!marked || marked.isError) {
+        return send(res, 502, {
+          error: 'The bot is registered and verified in TBC, but website ownership could not be linked. Contact support before retrying.',
+          bot: { id: botid, name: name || telegramData.result.first_name || 'Telegram bot' }
+        });
+      }
     }
 
     return send(res, 201, {
       success: true,
-      message: 'Bot registered and webhook setup was requested by Telebot Creator.',
-      bot: { id: botid, name: name || 'Telegram bot' }
+      message: 'Bot token validated, bot ID confirmed in Telebot Creator, and webhook setup completed by TBC.',
+      bot: {
+        id: botid,
+        name: name || telegramData.result.first_name || 'Telegram bot',
+        username: telegramUsername
+      }
     });
   } catch (error) {
     // Never log or return credentials, tokens, or raw upstream response bodies.
