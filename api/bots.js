@@ -305,46 +305,12 @@ module.exports = async function handler(req, res) {
       return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
     }
 
-    // TBC create_bot may return before its inventory is immediately consistent.
-    // Verify the exact bot through get_bot, then retry list_bots briefly. A matching
-    // Telegram ID + username in this account is sufficient; never ask users to transfer
-    // a bot that TBC has already imported.
+    // TBC create_bot is the registration operation. A successful, non-error
+    // tool response means TBC accepted the import request; do not require a
+    // second list/get_bot confirmation before linking ownership. Inventory
+    // visibility can lag behind the successful create operation.
     const botid = telegramBotId;
     const wantedUsername = telegramUsername.replace(/^@/, '').toLowerCase();
-    let confirmedInAccount = false;
-    const directTool = available.includes('get_bot');
-    if (directTool) {
-      try {
-        const direct = await mcp.callTool('get_bot', { botid });
-        const directValue = contentValue(direct);
-        const directBot = findExactBot(directValue, botid, wantedUsername);
-        if (directBot) confirmedInAccount = true;
-        if (directValue && typeof directValue === 'object' &&
-            String(directValue.botid || directValue.bot_id || directValue.botId || directValue.id || '') === botid &&
-            String(directValue.username || '').replace(/^@/, '').toLowerCase() === wantedUsername) {
-          confirmedInAccount = true;
-        }
-      } catch (_) {}
-    }
-
-    for (let attempt = 0; !confirmedInAccount && attempt < 4; attempt++) {
-      if (attempt) await new Promise(resolve => setTimeout(resolve, 700));
-      const listed = await mcp.callTool('list_bots', {});
-      const listedValue = contentValue(listed);
-      confirmedInAccount = !!findExactBot(listedValue, botid, wantedUsername);
-      if (!confirmedInAccount) {
-        const rawText = responseText(listed).toLowerCase();
-        confirmedInAccount = rawText.includes(botid) &&
-          rawText.includes(wantedUsername);
-      }
-    }
-
-    if (!confirmedInAccount) {
-      return send(res, 409, {
-        error: 'Telebot Creator has not confirmed this bot in the Das JD hosting account yet. Refresh Bots in a few seconds; do not register it again.',
-        verification: 'tbc_confirmation_pending'
-      });
-    }
 
     // Link the bot to this signed-in website account. New TBC bots may not have
     // an .env command yet, so create it safely; otherwise append without overwriting.
@@ -385,7 +351,7 @@ module.exports = async function handler(req, res) {
 
     return send(res, 201, {
       success: true,
-      message: 'Bot token validated, bot ID confirmed in Telebot Creator, and webhook setup completed by TBC.',
+      message: 'Bot successfully registered with Telebot Creator.',
       bot: {
         id: botid,
         name: name || telegramData.result.first_name || 'Telegram bot',
