@@ -163,10 +163,9 @@ async function loadAll(){
 
 /* ---------- rendering ---------- */
 function botList(){
- const gone=S.tab=='gone';
- const l=S.bots.filter(b=>!!b.gone==gone&&(b.n+' '+b.u).toLowerCase().includes(S.q.toLowerCase())&&(gone||!S.f||b.on==(S.f==1)));
- const empty=gone?'No deleted bots.':S.bots.length?'No bots match. Try another name or filter.':'No bots yet. Tap New bot to add one.';
- return `<div class="grp">${l.map(b=>`<button class="it" data-a="${gone?'restore':'open'}" data-id="${e(b.id)}">${av(b)}${tx(b)}<span class="sta ${b.on&&!gone?'':'z'}">${gone?'Restore':b.on?'Running':'Paused'}</span>${S_('next')}</button>`).join('')||`<p class="note">${empty}</p>`}</div>`;
+ const l=S.bots.filter(b=>(b.n+' '+b.u).toLowerCase().includes(S.q.toLowerCase())&&(!S.f||b.on==(S.f==1)));
+ const empty=S.bots.length?'No bots match. Try another name or filter.':'No bots yet. Tap New bot to add one.';
+ return `<div class="grp">${l.map(b=>`<button class="it" data-a="open" data-id="${e(b.id)}">${av(b)}${tx(b)}<span class="sta ${b.on?'':'z'}">${b.on?'Running':'Paused'}</span>${S_('next')}</button>`).join('')||`<p class="note">${empty}</p>`}</div>`;
 }
 function main(){
  const live=S.bots.filter(b=>!b.gone),on=live.filter(b=>b.on).length;
@@ -174,7 +173,7 @@ function main(){
  $('#s-bots').innerHTML=`<div class="head">${hh()}<p>Welcome back</p><h1>${e(S.name||'Your bots')}</h1></div>
  <div class="stats">${[['All bots',live.length],['Running',on],['Paused',live.length-on]].map(([t,n],i)=>`<button data-a="pickf" data-i="${i}" class="${S.f==i&&S.tab=='live'?'sel':''}" aria-pressed="${S.f==i}"><b>${n}</b><small>${t}</small></button>`).join('')}</div>
  <label class="search">${S_('search')}<input id="q" placeholder="Search bots" aria-label="Search bots" value="${e(S.q)}"></label>
- <div class="seg"><button data-a="live" class="${S.tab=='live'?'sel':''}">Connected bots</button><button data-a="gone" class="${S.tab=='gone'?'sel':''}">Recently deleted</button></div>
+
  ${banner}<div id="bl">${botList()}</div><button class="fab" data-a="add">${S_('plus')}New bot</button>`;
  const M=S.m;if(M.bot&&!S.bots.some(b=>b.id===M.bot.id&&b.on&&!b.gone))M.bot=null;
  const apps=live.filter(b=>b.app);
@@ -212,7 +211,7 @@ const P={
  pass:()=>['Change Password',inp('pa','Current password','','password')+inp('pb','New password','','password')+btn('savepass','Update Password')],
  mail:()=>['Change Email',inp('ea','New email','','email')+btn('saveemail','Send Verification Code')+'<p class="note">Both emails are verified. Bots, settings and Mini Apps stay with you. If the new email already has an account, the transfer is rejected.</p>'],
  ask:()=>['Ask Question','<textarea class="f" id="askmsg" aria-label="Your question" placeholder="Type your question"></textarea>'+btn('sendask','Send')],
- faq:()=>['Bot Creator FAQ','<div class="box">'+row('noop','Can I recover a deleted bot?','Yes, within 30 days.','')+row('noop','Does deleting remove it from TBC?','No. The hosted bot stays.','')+'</div>'],
+ faq:()=>['Bot Creator FAQ','<div class="box">'+row('noop','Can I recover a deleted bot?','No. Deletion is permanent.','')+row('noop','Does deleting remove it from TBC?','Yes. It permanently deletes the hosted bot and its commands from Telebot Creator.','')+'</div>'],
  privacy:()=>['Privacy Policy','<p class="note">Your policy text goes here: account privacy, data handling and security.</p>'],
  logout:()=>['Log Out','<p class="note">Log out of Bot Creator?</p>'+btn('dologout','Log Out')],
  delacc:()=>['Delete Account','<p class="note">Account deletion is not available yet. This login currently uses signed sessions, and no account database is connected to delete stored records.</p>'+inp('dc','Type DELETE to confirm')+btn('dodelacc','Delete Account','ghost')],
@@ -235,8 +234,6 @@ document.addEventListener('click',async ev=>{
  if(P[a]){show(a);return}
  if(a=='back'){back[page]?show(back[page]):close();return}
  if(a=='open'){curId=t.dataset.id;show('bot');return}
- if(a=='restore'){await sync(()=>call('POST',`/bots/${t.dataset.id}/restore`));return}
- if(a=='live'||a=='gone'){S.tab=a;main();return}
  if(a=='pickf'){S.f=i;S.tab='live';main();return}
  if(a=='doadd'){
   if(t.disabled)return;
@@ -249,7 +246,7 @@ document.addEventListener('click',async ev=>{
   else{t.disabled=false;t.removeAttribute('aria-busy');t.textContent='Register Bot'}
   return}
  if(a=='toggle'){if(!cur())return;await sync(()=>call('POST',`/bots/${b.id}/${b.on?'pause':'start'}`));return}
- if(a=='del'){if(!cur())return;if(t.textContent!='Tap again to delete'){t.textContent='Tap again to delete';return}if(await sync(()=>call('DELETE',`/bots/${b.id}`)))close();return}
+ if(a=='del'){if(!cur())return;if(t.textContent!=='Tap again to permanently delete from TBC'){t.textContent='Tap again to permanently delete from TBC';return}if(await sync(()=>call('DELETE',`/bots/${b.id}`))){close();toast('Bot permanently deleted from TBC.','success')}return}
  if(a=='nc'||a=='ec'){edit=a=='nc'?-1:i;show('cmd');return}
  if(a=='savec'){const cn=val('cn'),cr=val('cr');if(!cn)return;const c={command:'/'+cn.replace(/^\/+/,''),response:cr};
   if(await sync(()=>edit<0?call('POST',`/bots/${b.id}/commands`,c):call('PUT',`/bots/${b.id}/commands/${edit}`,c)))show('cmds');return}
