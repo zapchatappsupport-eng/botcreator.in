@@ -191,17 +191,14 @@ module.exports = async function handler(req, res) {
     const mcp = makeMcp(process.env.TBC_API_KEY);
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
-    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
-      'bot.setChatMenuButton(menu_button=menu_button)\n' +
-      'default_menu = bot.getChatMenuButton()\n' +
-      'default_text = str(default_menu)\n' +
-      'if "web_app" not in default_text or "Open" not in default_text or ' + JSON.stringify(appUrl) + ' not in default_text:\n' +
-      '    raise ValueError("Telegram default menu button read-back did not match the uploaded Mini App URL.")\n' +
-      'bot.setChatMenuButton(chat_id=u, menu_button=menu_button)\n' +
-      'chat_menu = bot.getChatMenuButton(chat_id=u)\n' +
-      'chat_text = str(chat_menu)\n' +
-      'if "web_app" not in chat_text or "Open" not in chat_text or ' + JSON.stringify(appUrl) + ' not in chat_text:\n' +
-      '    raise ValueError("Telegram chat menu button read-back did not match the uploaded Mini App URL.")';
+    const verifyKey = 'mini_app_menu_verify_' + botid;
+    const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\\n' +
+      'set_result = bot.setChatMenuButton(menu_button=menu_button)\\n' +
+      'readback = bot.getChatMenuButton()\\n' +
+      'readback_text = str(readback)\\n' +
+      'if "web_app" not in readback_text or "Open" not in readback_text or ' + JSON.stringify(appUrl) + ' not in readback_text:\\n' +
+      '    raise ValueError("Telegram did not confirm the exact uploaded Mini App menu URL.")\\n' +
+      'Bot.saveData(' + JSON.stringify(verifyKey) + ', readback_text)';
     // Check the command inventory and read the exact command before writing.
     stage = 'Telebot Creator command inventory';
     const listed = unwrap(await mcp.call('list_commands', { botid }));
@@ -223,8 +220,13 @@ module.exports = async function handler(req, res) {
       // test_command routes a synthetic update through the same webhook used by Telegram.
       const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
-      // Require both a clean execution and a read-back confirmation of the exact menu URL.
-      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution or Telegram menu-button verification failed.');
+      if (/\\bDID NOT RUN\\b|\\bruntime error(?=[\\s:])|\\bsyntaxerror\\b|\\btraceback\\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
+      // The generic test-runner message is not proof of menu activation.
+      // Read back the value recorded by TPY and require the exact uploaded URL.
+      stage = 'Telegram menu-button read-back verification';
+      const verified = unwrap(await mcp.call('get_bot_data', { botid, name: verifyKey }));
+      const verifiedText = typeof verified === 'string' ? verified : JSON.stringify(verified || {});
+      if (!verifiedText.includes(appUrl) || !verifiedText.includes('web_app')) throw new Error('Telegram did not return the exact uploaded Mini App menu button.');
     } finally {
       try { await mcp.call('delete_command', { botid, command }); } catch (_) {}
     }
