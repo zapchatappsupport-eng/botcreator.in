@@ -96,9 +96,9 @@ button,label.drop{transition:transform .15s,background-color .2s,color .2s}butto
 <script>
 const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* ---- Backend config: change these if your API lives elsewhere ---- */
-const API=window.BC_API||'/api',LOGIN=window.BC_LOGIN||'login.html',TOKEN_KEY='tbc_api_token',NO_TOKEN='TeleBot Creator API token is not set';
+const API=window.BC_API||'/api',LOGIN=window.BC_LOGIN||'login.html',NO_API='TeleBot Creator API is not set';
 const EMPTY={n:'',u:'',on:false,cmd:[],env:[],code:'',desc:'',stats:null};
-const S={token:localStorage.getItem(TOKEN_KEY)||'',bots:[],creators:[],tpl:[],loadErr:'',newKey:'',key:'',
+const S={bots:[],creators:[],tpl:[],loadErr:'',newKey:'',key:'',
  f:0,q:'',tab:'live',name:'',user:'',pub:false,fa:false,pfp:'',
  m:{bot:null,type:'zip',file:null,name:'',msg:''}};
 let page=null,curId=null,edit=-1;
@@ -140,23 +140,23 @@ const cur=()=>S.bots.find(b=>b.id==curId);
 
 /* ---------- network ---------- */
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),3200)}
+const session=()=>{try{return (JSON.parse(localStorage.getItem('bc_session'))||{}).session||''}catch(_){return ''}};
 async function call(method,path,body,form){
- const o={method,headers:{Authorization:'Bearer '+S.token}};
+ const o={method,headers:{Authorization:'Bearer '+session()}};
  if(form)o.body=form;else if(body!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
  let r;try{r=await fetch(API+path,o)}catch(_){throw new Error('Could not reach the server')}
  let d={};try{d=await r.json()}catch(_){}
- if(r.status==401)throw new Error('API token is invalid or expired');
+ if(r.status==401)throw new Error('Session expired. Please log in again.');
+ if(r.status==503)throw new Error(d.error||NO_API);
  if(!r.ok)throw new Error(d.error||'Request failed ('+r.status+')');
  return d;
 }
-/* Every action that needs the API token goes through guard(): no token -> show the message, no fake success */
-async function guard(fn){if(!S.token){toast(NO_TOKEN);return null}try{return (await fn())||{}}catch(err){toast(err.message);return null}}
+async function guard(fn){try{return (await fn())||{}}catch(err){toast(err.message);return null}}
 async function sync(fn){const r=await guard(fn);if(r===null)return null;await loadAll();return r}
 async function loadBots(){const d=await call('GET','/bots');S.bots=(d.bots||[]).map(b=>({cmd:[],env:[],code:'',desc:'',...b}))}
 async function loadMe(){const d=await call('GET','/me');S.name=d.name||'';S.user=d.username||'';S.pub=!!d.public;S.fa=!!d.twoFactor;S.pfp=d.photo||'';S.key=d.keyMasked||'';S.tpl=d.templates||[]}
 async function loadAll(){
  S.loadErr='';
- if(!S.token){S.bots=[];S.tpl=[];S.name='';S.user='';main();return}
  try{await Promise.all([loadBots(),loadMe()])}catch(err){S.loadErr=err.message}
  main();
 }
@@ -165,12 +165,12 @@ async function loadAll(){
 function botList(){
  const gone=S.tab=='gone';
  const l=S.bots.filter(b=>!!b.gone==gone&&(b.n+' '+b.u).toLowerCase().includes(S.q.toLowerCase())&&(gone||!S.f||b.on==(S.f==1)));
- const empty=!S.token?'Add your TeleBot Creator API token in Settings to load your bots.':gone?'No deleted bots.':S.bots.length?'No bots match. Try another name or filter.':'No bots yet. Tap New bot to add one.';
+ const empty=gone?'No deleted bots.':S.bots.length?'No bots match. Try another name or filter.':'No bots yet. Tap New bot to add one.';
  return `<div class="grp">${l.map(b=>`<button class="it" data-a="${gone?'restore':'open'}" data-id="${e(b.id)}">${av(b)}${tx(b)}<span class="sta ${b.on&&!gone?'':'z'}">${gone?'Restore':b.on?'Running':'Paused'}</span>${S_('next')}</button>`).join('')||`<p class="note">${empty}</p>`}</div>`;
 }
 function main(){
  const live=S.bots.filter(b=>!b.gone),on=live.filter(b=>b.on).length;
- const banner=!S.token?`<div class="banner">${NO_TOKEN}. Add it in Settings to manage bots.<br><button data-a="api">Add API token</button></div>`:S.loadErr?`<div class="banner">${e(S.loadErr)}</div>`:'';
+ const banner=S.loadErr?`<div class="banner">${e(S.loadErr)}</div>`:'';
  $('#s-bots').innerHTML=`<div class="head">${hh()}<p>Welcome back</p><h1>${e(S.name||'Your bots')}</h1></div>
  <div class="stats">${[['All bots',live.length],['Running',on],['Paused',live.length-on]].map(([t,n],i)=>`<button data-a="pickf" data-i="${i}" class="${S.f==i&&S.tab=='live'?'sel':''}" aria-pressed="${S.f==i}"><b>${n}</b><small>${t}</small></button>`).join('')}</div>
  <label class="search">${S_('search')}<input id="q" placeholder="Search bots" aria-label="Search bots" value="${e(S.q)}"></label>
@@ -185,7 +185,7 @@ function main(){
  <div class="step"><h4>3. Name your app</h4><input class="field" id="mn" aria-label="Mini app name" placeholder="My Mini App" maxlength="40" value="${e(M.name)}"></div>
  <p class="err" role="status">${e(M.msg)}</p><button class="cta" data-a="mcreate">Create Mini App</button>
  ${apps.length?`<h4>Your Mini Apps</h4><div class="grp">${apps.map(b=>`<div class="it">${av(b)}<span class="tx"><b>${e(b.appName)}</b><small>@${e(b.u)}</small></span><span class="sta">Active</span></div>`).join('')}</div>`:''}`;
- $('#s-settings').innerHTML=hdr('Settings')+`<h4>API &amp; MCP</h4><div class="box">${row('api','API Credentials',S.token?'Token saved on this device':'Token not set')}${row('mcp','Connect AI (MCP)','ChatGPT, Claude, Gemini and others')}</div>
+ $('#s-settings').innerHTML=hdr('Settings')+`<h4>API &amp; MCP</h4><div class="box">${row('api','API Credentials','Your personal API key')}${row('mcp','Connect AI (MCP)','ChatGPT, Claude, Gemini and others')}</div>
  <h4>Security &amp; Privacy</h4><div class="box">${row('fa','Two-Factor Authentication','',S.fa?'On':'Off')}${row('pass','Change Password')}${row('mail','Change Email / Transfer Account')}</div>
  <h4>Help &amp; Support</h4><div class="box">${row('ask','Ask Question')}${row('faq','Bot Creator FAQ')}${row('privacy','Privacy Policy')}</div>
  <h4>Account</h4><div class="box">${row('logout','Log Out')}${row('delacc','Delete Account')}</div>`;
@@ -207,7 +207,7 @@ const P={
  code:b=>['Source Code',`<textarea class="f" id="src" aria-label="Source code" spellcheck="false">${e(b.code)}</textarea>${btn('save','Save Changes')}${btn('copy','Copy Code','ghost')}`],
  custom:b=>['Customize',inp('bn','Bot name',b.n)+inp('bd','Description',b.desc)+btn('savecu','Apply Changes')],
  stats:b=>{const s=b.stats||{},f=x=>x==null?'—':Number(x).toLocaleString('en-IN');return ['Info & Statistics',`<div class="big-stat"><small>Impressions</small><b>${f(s.impressions)}</b></div><div class="two"><div><small>Users</small><b>${f(s.users)}</b></div><div><small>Messages</small><b>${f(s.messages)}</b></div></div><div class="box">${row('noop','Username','@'+e(b.u),'')}</div><p class="note">${b.stats?'Live numbers from your backend.':'No stats returned by the backend yet.'}</p>`]},
- api:()=>['API Credentials',`<div class="box">${row('noop','TeleBot Creator API token',S.token?'Saved on this device':'Not set','')}</div>`+inp('tokset','Paste TeleBot Creator API token','','password')+btn('savetok','Save Token')+(S.token?btn('clrtok','Remove Token','ghost'):'')+`<h4>Bot Creator API key</h4><div class="box">${row('noop','Current key',e(S.key||'No active key'),'')}</div>${S.newKey?`<div class="box" style="margin-top:12px">${row('noop','New key (copy now, shown once)',e(S.newKey),'')}</div>`:''}${btn('gen',S.key?'Regenerate Key':'Generate New Key')}${S.key?btn('revoke','Revoke Key','ghost'):''}<p class="note">Regenerating or revoking disables the old key.</p>`],
+ api:()=>['API Credentials',`<div class="box">${row('noop','Current key',e(S.key||'No active key'),'')}</div>${S.newKey?`<div class="box" style="margin-top:12px">${row('noop','New key (copy now, shown once)',e(S.newKey),'')}</div>`:''}${btn('gen',S.key?'Regenerate Key':'Generate New Key')}${S.key?btn('revoke','Revoke Key','ghost'):''}<p class="note">Regenerating or revoking disables the old key.</p>`],
  mcp:()=>['Connect AI (MCP)','<p class="note">1. Copy your personal API key.<br>2. Add Bot Creator as an MCP server in your AI app.<br>3. The AI can manage only your own bots.</p>'],
  pass:()=>['Change Password',inp('pa','Current password','','password')+inp('pb','New password','','password')+btn('savepass','Update Password')],
  mail:()=>['Change Email',inp('ea','New email','','email')+btn('saveemail','Send Verification Code')+'<p class="note">Both emails are verified. Bots, settings and Mini Apps stay with you. If the new email already has an account, the transfer is rejected.</p>'],
@@ -240,7 +240,6 @@ document.addEventListener('click',async ev=>{
  if(a=='pickf'){S.f=i;S.tab='live';main();return}
  if(a=='doadd'){
   const n=val('bn'),k=val('tok'),bad=m=>$('#err').textContent=m;
-  if(!S.token)return toast(NO_TOKEN);
   if(!n||!k)return bad('Enter both token and name.');
   if(!/^\d{6,}:[\w-]{30,}$/.test(k))return bad('Paste the full token from @BotFather.');
   if(await sync(()=>call('POST','/bots',{token:k,name:n}))){S.tab='live';S.f=0;S.q='';close()}
@@ -259,8 +258,6 @@ document.addEventListener('click',async ev=>{
  if(a=='copy'){const s=$('#src');s.select();const ok=document.execCommand('copy');t.textContent=ok?'Copied ✓':'Select and copy manually';return}
  if(a=='savecu'){if(await sync(()=>call('PATCH',`/bots/${b.id}`,{name:val('bn'),desc:val('bd')})))show('bot');return}
  if(a=='gen'||a=='revoke'){const r=await guard(()=>a=='gen'?call('POST','/me/key'):call('DELETE','/me/key'));if(r){S.newKey=a=='gen'?(r.key||''):'';await loadAll();show('api')}return}
- if(a=='savetok'){const k=val('tokset');if(!k)return toast('Paste your TeleBot Creator API token.');S.token=k;localStorage.setItem(TOKEN_KEY,k);await loadAll();if(!S.loadErr)toast('API token saved');show('api');return}
- if(a=='clrtok'){S.token='';localStorage.removeItem(TOKEN_KEY);S.bots=[];S.tpl=[];S.loadErr='';S.newKey='';main();show('api');return}
  if(a=='fa'){await sync(()=>call('POST','/me/two-factor',{enabled:!S.fa}));return}
  if(a=='vis'){await sync(()=>call('POST','/me/visibility',{public:!S.pub}));return}
  if(a=='savep'){if(await sync(()=>call('PATCH','/me',{name:val('pn'),username:val('pu')})))close();return}
@@ -269,8 +266,8 @@ document.addEventListener('click',async ev=>{
  if(a=='sendask'){const r=await guard(()=>call('POST','/support',{message:val('askmsg')}));if(r){toast('Message sent');close()}return}
  if(a=='dologout'||a=='dodelacc'){
   if(a=='dodelacc'&&val('dc')!=='DELETE')return toast('Type DELETE to confirm');
-  if(S.token){try{await call(a=='dodelacc'?'DELETE':'POST',a=='dodelacc'?'/me':'/auth/logout')}catch(err){return toast(err.message)}}
-  S.token='';localStorage.removeItem(TOKEN_KEY);localStorage.removeItem('bc_session');location.reload();return}
+  {try{await call(a=='dodelacc'?'DELETE':'POST',a=='dodelacc'?'/me':'/auth/logout')}catch(err){return toast(err.message)}}
+  localStorage.removeItem('bc_session');location.reload();return}
  if(a=='tv'){const tp=S.tpl[edit];if(tp&&await sync(()=>call('PATCH',`/templates/${tp.id}`,{public:!tp.v})))show('tpl');return}
  if(a=='savet'){const tp=S.tpl[edit];if(tp&&await sync(()=>call('PATCH',`/templates/${tp.id}`,{name:val('tn')})))close();return}
  if(a=='delt'){const tp=S.tpl[edit];if(tp&&await sync(()=>call('DELETE',`/templates/${tp.id}`)))close();return}
@@ -285,7 +282,6 @@ document.addEventListener('click',async ev=>{
  if(a=='mcreate'){const M=S.m,x=M.bot;
   M.msg=!x?'Choose a bot first.':!M.file?'Upload a file first.':!M.name.trim()?'Enter an app name.':'';
   if(M.msg){main();return}
-  if(!S.token){toast(NO_TOKEN);return}
   const fd=new FormData();fd.append('file',M.file);fd.append('name',M.name.trim());fd.append('type',M.type);
   M.msg='Uploading…';main();
   const ok=await sync(()=>call('POST',`/bots/${x.id}/mini-app`,null,fd));
@@ -310,7 +306,7 @@ function startGate(){
  const url=URL.createObjectURL(new Blob([new TextDecoder().decode(u8)],{type:'text/html'}));
  const f=document.createElement('iframe');f.id='gate';f.title='Welcome to BotCreator';f.src=url;document.body.appendChild(f);
  addEventListener('message',ev=>{if(ev.source!==f.contentWindow||ev.data!=='bc-gate-done')return;
-  document.documentElement.classList.remove('intro-on');f.remove();URL.revokeObjectURL(url)});
+  document.documentElement.classList.remove('intro-on');f.remove();URL.revokeObjectURL(url);loadAll()});
 }
-loadAll();startGate();
+main();startGate();
 </script></body></html>
