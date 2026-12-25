@@ -203,8 +203,8 @@ module.exports = async function handler(req, res) {
       'chat_readback = str(bot.getChatMenuButton(chat_id=u))\n' +
       'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\n' +
       '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\n' +
-      'if "web_app" not in chat_readback or "Open" not in chat_readback or ' + JSON.stringify(appUrl) + ' not in chat_readback:\\n' +
-      '    raise ValueError("Telegram did not confirm the current chat Mini App menu button.")\\n' +
+      'if "web_app" not in chat_readback or "Open" not in chat_readback or ' + JSON.stringify(appUrl) + ' not in chat_readback:\n' +
+      '    raise ValueError("Telegram did not confirm the current chat Mini App menu button.")\n' +
       'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')';
     // Check the command inventory and read the exact command before writing.
     stage = 'Telebot Creator command inventory';
@@ -227,7 +227,7 @@ module.exports = async function handler(req, res) {
       // test_command routes a synthetic update through the same webhook used by Telegram.
       const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
-      if (/\\bDID NOT RUN\\b|\\bruntime error(?=[\\s:])|\\bsyntaxerror\\b|\\btraceback\\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
+      if (/\bDID NOT RUN\b|\bruntime error(?=[\s:])|\bsyntaxerror\b|\btraceback\b/i.test(testText) || !/No runtime errors were recorded/i.test(testText)) throw new Error('TBC webhook execution failed.');
       // Require independent proof written only after both exact Telegram read-backs.
       stage = 'Telegram menu-button proof read-back';
       const proof = unwrap(await mcp.call('get_bot_data', { botid, name: verifyKey }));
