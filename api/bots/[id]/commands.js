@@ -148,7 +148,7 @@ module.exports = async function handler(req, res) {
       const existing = namesFrom(await call('list_commands', {}));
       if (existing.includes(normalized)) return send(res, 409, { error: 'That command already exists. Open it to edit.' });
     }
-    await call('validate_tpy', { code: code });
+    unwrap(await mcp.call('validate_tpy', { code: code }));
     await call('save_command', { command: normalized, code: code, admin_only: false });
     return send(res, 200, { success: true, command: normalized });
   } catch (_) {
