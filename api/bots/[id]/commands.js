@@ -133,7 +133,7 @@ module.exports = async function handler(req, res) {
       return send(res, 200, { success: true });
     }
 
-    const reply = String(body.reply || '');\n    if (!reply.trim()) return send(res, 400, { error: 'Command reply cannot be empty.' });\n    if (reply.length > 4000) return send(res, 413, { error: 'Command reply exceeds the 4,000 character limit.' });\n    const code = 'bot.sendMessage(' + JSON.stringify(reply) + ')';\n    if (req.method === 'PUT') {
+    const reply = String(body.reply || '');\n    if (!reply.trim()) return send(res, 400, { error: 'Command reply cannot be empty.' });\n    if (reply.length > 4000) return send(res, 413, { error: 'Command reply exceeds the 4,000 character limit.' });\n    const generatedCode = 'bot.sendMessage(' + JSON.stringify(reply) + ')';\n    const code = String(body.code || generatedCode);\n    if (code !== generatedCode) return send(res, 400, { error: 'Generated command code did not match the reply text.' });\n    if (req.method === 'PUT') {
       const current = await call('get_command', { command: normalized });
       if (typeof body.expectedCode !== 'string' || codeFrom(current) !== body.expectedCode) {
         return send(res, 409, { error: 'This command changed elsewhere. Reload it before saving.' });
