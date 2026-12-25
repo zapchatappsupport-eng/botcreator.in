@@ -161,6 +161,7 @@ module.exports = async function handler(req, res) {
   const extension = upload.file.name.toLowerCase().split('.').pop();
   if (!['html','htm','zip'].includes(extension)) return send(res, 400, { error: 'Choose an HTML or ZIP file.' });
 
+  let stage = 'ownership verification';
   try {
     const ownerUrl = new URL(process.env.BOT_OWNERSHIP_API_URL);
     ownerUrl.searchParams.set('email', String(user.email || '').toLowerCase());
@@ -170,6 +171,7 @@ module.exports = async function handler(req, res) {
     const owned = (Array.isArray(ownerData.bots) ? ownerData.bots : []).some(row => String(row.id || row.tbc_bot_id || '') === botid);
     if (!owned) return send(res, 404, { error: 'This bot is not owned by your account.' });
 
+    stage = 'file storage';
     const appId = randomBytes(16).toString('hex');
     let files;
     if (extension === 'zip') files = zipFiles(upload.file);
@@ -184,26 +186,25 @@ module.exports = async function handler(req, res) {
     }
     if (!/^https:\/\//i.test(appUrl)) throw new Error('Mini App URL was not created.');
 
+    stage = 'Telebot Creator connection';
     const mcp = makeMcp(process.env.TBC_API_KEY);
     await mcp.init();
     const command = '__mini_app_setup_' + appId.slice(0, 12);
     const code = 'bot.setChatMenuButton(menu_button={"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}})';
     // Check the command inventory and read the exact command before writing.
+    stage = 'Telebot Creator command inventory';
     const listed = unwrap(await mcp.call('list_commands', { botid }));
     const listedText = JSON.stringify(listed || {});
     if (listedText.includes(command)) throw new Error('Temporary setup command already exists.');
-    const beforeRaw = await mcp.call('get_command', { botid, command });
-    if (beforeRaw && beforeRaw.isError) {
-      const detail = JSON.stringify(beforeRaw);
-      if (!/not found|does not exist|unknown command/i.test(detail)) throw new Error('Could not safely inspect the temporary setup command.');
-    } else {
-      const before = unwrap(beforeRaw);
-      if (before && (typeof before === 'string' || before.code || before.source)) throw new Error('Temporary setup command already exists.');
-    }
+    // The generated name is unique and was checked against the full command inventory above.
+    // TBC test_command expects the Telegram message text, including the leading slash.
+    stage = 'Telebot Creator TPY validation';
     unwrap(await mcp.call('validate_tpy', { code }));
+    stage = 'Telebot Creator command save';
     unwrap(await mcp.call('save_command', { botid, command, code, admin_only: false }));
     try {
-      const tested = unwrap(await mcp.call('test_command', { botid, command }));
+      stage = 'Telegram menu-button activation';
+      const tested = unwrap(await mcp.call('test_command', { botid, command: '/' + command }));
       const testText = JSON.stringify(tested || {});
       if (/DID NOT RUN|runtime error|syntaxerror|traceback/i.test(testText)) throw new Error('TBC could not execute the Mini App setup command.');
     } finally {
@@ -211,7 +212,8 @@ module.exports = async function handler(req, res) {
     }
     return send(res, 200, { success: true, appName, activated: true });
   } catch (_) {
-    return send(res, 502, { error: 'Mini App upload or Telegram menu-button activation failed. No success was reported; please retry.' });
+    console.error('[mini-app] operation failed at stage:', stage);
+    return send(res, 502, { error: 'Mini App failed during ' + stage + '. No success was reported; please retry.' });
   }
 };
 
