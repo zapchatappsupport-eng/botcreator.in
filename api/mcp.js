@@ -96,6 +96,15 @@ function commandAdminOnly(value) {
   if (value.structuredContent) return commandAdminOnly(value.structuredContent);
   return undefined;
 }
+function parseBotInventory(value) {
+  if (Array.isArray(value)) return value;
+  if (value && Array.isArray(value.bots)) return value.bots;
+  if (typeof value !== 'string') return [];
+  return value.split(/\r?\n/).map(line => {
+    const m = line.match(/^\s*(\d+)\s+(@\S+)\s+(.+?)\s+\[([^\]]+)\]\s+(\d+)\s+users?\s*$/i);
+    return m ? { id: m[1], username: m[2], name: m[3], running: m[4], users: Number(m[5]) } : null;
+  }).filter(Boolean);
+}
 function commandNames(value) {
   if (typeof value === 'string') {
     return value.split(/\r?\n/).map(line => {
@@ -152,7 +161,14 @@ async function runTool(name, args, email, client) {
     } else if (['get_bot','clone_bot','start_bot','stop_bot','delete_bot','list_deleted_commands','restore_command','import_commands','get_errors','get_bot_stats','get_command_stats','get_user_data','get_bot_data','list_broadcasts','send_broadcast','send_message','get_pending_wait','clear_wait','search_commands','get_command','export_commands','list_commands','edit_command','save_command','delete_command','test_command'].includes(action)) {
       throw new Error('A botid from your own account is required for this action.');
     }
-    if (action === 'delete_bot' && !String(input.confirm || '').trim()) throw new Error('Deleting a bot requires its exact username as confirmation.');
+    if (action === 'delete_bot') {
+      const ownerRecord = owned.find(x => x.id === String(input.botid));
+      const expectedUsername = String(ownerRecord && ownerRecord.username || '').replace(/^@/, '').trim().toLowerCase();
+      const suppliedUsername = String(input.confirm || '').replace(/^@/, '').trim().toLowerCase();
+      if (!expectedUsername || !suppliedUsername || suppliedUsername !== expectedUsername) {
+        throw new Error('Deleting a bot requires the exact @username recorded for this owned bot (without @).');
+      }
+    }
     if (action === 'import_commands' && input.confirm !== 'REPLACE COMMANDS') throw new Error('Importing a complete command set requires confirm: REPLACE COMMANDS.');
     if (action === 'import_commands') delete input.confirm;
     if (action === 'send_broadcast' && !String(input.text || '').trim()) throw new Error('A broadcast requires the exact message text.');
@@ -160,23 +176,29 @@ async function runTool(name, args, email, client) {
     if (action === 'send_broadcast') delete input.confirm;
     return unwrap(await client.call(action, input));
   }
-  if (name === 'get_account_overview') {
+  if (name === 'get_account_overview' || name === 'list_my_bots') {
     const live = unwrap(await client.call('list_bots', { limit: 1000 }));
-    let rows = Array.isArray(live) ? live : (live && Array.isArray(live.bots) ? live.bots : []);
-    if (typeof live === 'string') {
-      rows = live.split(/\r?\n/).map(line => {
-        const m = line.match(/^\s*(\d+)\s+(@\S+)\s+(.+?)\s+\[([^\]]+)\]\s+(\d+)\s+users?\s*$/i);
-        return m ? { id: m[1], username: m[2], name: m[3], running: m[4], users: Number(m[5]) } : null;
-      }).filter(Boolean);
-    }
+    const rows = parseBotInventory(live);
     const byId = new Map(rows.map(x => [String(x.id || x.botid || x.bot_id || ''), x]));
-    const bots = owned.map(o => {
+    const bots = owned.filter(o => byId.has(o.id)).map(o => {
       const b = byId.get(o.id) || {};
-      return { bot_id: o.id, name: b.name || o.name, username: b.username || o.username, running: b.running ?? b.is_running ?? b.status ?? null, total_users: b.users ?? b.user_count ?? b.total_users ?? null, command_count: b.command_count ?? b.commands_count ?? b.commands ?? null };
+      return {
+        bot_id: o.id,
+        name: b.name || o.name,
+        username: b.username || o.username,
+        running: b.running ?? b.is_running ?? b.status ?? null,
+        total_users: b.users ?? b.user_count ?? b.total_users ?? null,
+        command_count: b.command_count ?? b.commands_count ?? b.commands ?? null
+      };
     });
-    return { total_bots: owned.length, bots, note: 'Only bots verified as owned by this signed-in BotCreator account are included.' };
+    if (name === 'list_my_bots') return bots;
+    return {
+      total_bots: bots.length,
+      bots,
+      ownership_records_not_in_live_inventory: owned.length - bots.length,
+      note: 'Only bots present in the live Telebot Creator inventory and verified as owned by this signed-in BotCreator account are included.'
+    };
   }
-  if (name === 'list_my_bots') return owned;
   const id = String(args.bot_id || '');
   if (!/^\d{3,}$/.test(id) || !allowed.has(id)) throw new Error('This bot is not owned by your BotCreator account.');
   if (name === 'get_bot_stats') return unwrap(await client.call('get_bot_stats', { botid: id }));
