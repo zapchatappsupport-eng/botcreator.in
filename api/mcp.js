@@ -105,6 +105,7 @@ function commandNames(value) {
 const TOOLS = [
   { name: 'list_my_bots', description: 'List only the Telegram bots owned by the authenticated BotCreator account.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'list_bot_commands', description: 'List commands on one of your bots. Use the numeric bot_id from list_my_bots.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string', description: 'Numeric TBC bot ID.' } }, required: ['bot_id'], additionalProperties: false } },
+  { name: 'export_bot_source', description: 'Export the COMPLETE source of every command on one of your bots as plain text. Use this to inspect or copy the whole bot before editing individual commands.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' } }, required: ['bot_id'], additionalProperties: false } },
   { name: 'get_command_source', description: 'Read the current TPY source for one command before editing it.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, command: { type: 'string', description: 'For example /start.' } }, required: ['bot_id', 'command'], additionalProperties: false } },
   { name: 'replace_command_source', description: 'Replace and save the complete TPY source for one existing command. Always read it first and pass its exact current source as expected_code. The save is validated and then read back to verify it.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, command: { type: 'string' }, code: { type: 'string' }, expected_code: { type: 'string', description: 'Exact source returned by get_command_source immediately before this edit.' } }, required: ['bot_id', 'command', 'code', 'expected_code'], additionalProperties: false } },
   { name: 'create_command', description: 'Create a NEW command on one of your bots. Use list_bot_commands first; this tool refuses to overwrite an existing command. TPY is validated before saving and read back after saving.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, command: { type: 'string', description: 'New command name, for example /start.' }, code: { type: 'string', description: 'Complete TPY source code.' }, admin_only: { type: 'boolean' } }, required: ['bot_id', 'command', 'code'], additionalProperties: false } }
@@ -117,6 +118,10 @@ async function runTool(name, args, email, client) {
   if (!/^\d{3,}$/.test(id) || !allowed.has(id)) throw new Error('This bot is not owned by your BotCreator account.');
   if (name === 'list_bot_commands') {
     return commandNames(unwrap(await client.call('list_commands', { botid: id }))).filter(x => x !== '.env').map(command => ({ command }));
+  }
+  if (name === 'export_bot_source') {
+    const result = unwrap(await client.call('export_commands', { botid: id }));
+    return { bot_id: id, source: typeof result === 'string' ? result : JSON.stringify(result) };
   }
   const command = String(args.command || '').trim();
   if (!/^\/?[A-Za-z0-9_]{1,32}$/.test(command)) throw new Error('Enter a valid command name, such as /start.');
