@@ -250,6 +250,7 @@ document.addEventListener('change',ev=>{if(ev.target&&ev.target.id==='src-comman
 document.addEventListener('click',async ev=>{
  if(ev.target.closest('a.uname'))return;const t=ev.target.closest('[data-a]');if(!t)return;
  const a=t.dataset.a,i=+t.dataset.i,b=cur()||EMPTY;
+ if(a=='copymcp'){try{await navigator.clipboard.writeText('https://botcreator.in/mcp');toast('MCP URL copied.','success')}catch(_){toast('Copy is unavailable. Copy the URL manually.')}return}
  if(a=='tpl'){edit=i;show('tpl');return}
  if(a=='clone'){edit=i;show('clone');return}
  if(a=='cmds'){const r=await guard(()=>call('GET',`/bots/${b.id}/commands`));if(!r)return;b.cmd=r.commands||[];show('cmds');return}
