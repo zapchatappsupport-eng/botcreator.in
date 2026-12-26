@@ -202,7 +202,6 @@ module.exports = async function handler(req, res) {
     // Keep the trigger stable, valid and unique per bot (no hyphen from the Blob path).
     const command = '/miniappsetup' + botid;
     const verifyKey = 'mini_app_menu_verify_' + botid;
-    const nameKey = 'mini_app_menu_name_' + botid;
     const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
       // Set the bot-wide default. This works for every private chat and avoids
       // a per-chat lookup that can fail when Telegram has no chat record yet.
