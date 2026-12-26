@@ -155,8 +155,8 @@ async function runTool(name, args, email, client) {
     const live = unwrap(await client.call('list_bots', { limit: 1000 }));
     let rows = Array.isArray(live) ? live : (live && Array.isArray(live.bots) ? live.bots : []);
     if (typeof live === 'string') {
-      rows = live.split(/\\r?\\n/).map(line => {
-        const m = line.match(/^\\s*(\\d+)\\s+(@\\S+)\\s+(.+?)\\s+\\[([^\\]]+)\\]\\s+(\\d+)\\s+users?\\s*$/i);
+      rows = live.split(/\r?\n/).map(line => {
+        const m = line.match(/^\s*(\d+)\s+(@\S+)\s+(.+?)\s+\[([^\]]+)\]\s+(\d+)\s+users?\s*$/i);
         return m ? { id: m[1], username: m[2], name: m[3], running: m[4], users: Number(m[5]) } : null;
       }).filter(Boolean);
     }
