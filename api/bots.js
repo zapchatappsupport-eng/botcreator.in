@@ -167,7 +167,8 @@ module.exports = async function handler(req, res) {
         } catch (_) { mcp = null; }
       }
 
-      // Rebuild the Mini Apps list from the proof keys stored on each owned bot.
+      // Mini App proof is stored in a bot-owned data key. Read it only for
+      // live bots already verified against this website account's ownership.
       const appById = new Map();
       if (mcp) {
         const liveOwned = ownedRows.filter(bot => liveById.has(bot.id));
@@ -196,114 +197,6 @@ module.exports = async function handler(req, res) {
           }));
         }
       }
-      const bots = ownedRows.map(bot => {
-        const live = liveById.get(bot.id);
-        const app = appById.get(bot.id) || { app: false, appUrl: '', appName: '' };
-        return {
-          id: bot.id,
-          name: live ? getBotName(live) : String(bot.name || 'Telegram bot'),
-          username: live ? String(live.username || '') : String(bot.username || ''),
-          on: live ? isRunning(live) : false,
-          ...app,
-          cmd: [], env: [], code: '', desc: ''
-        };
-      });
-      return send(res, 200, { bots });
-    }
-
-    const body = readBody(req);
-    const token = String(body.token || '').trim();
-    const name = String(body.name || '').trim();
-    if (!token || token.length > 200) return send(res, 400, { error: 'Enter a valid Telegram bot token.' });
-    if (name.length > 80) return send(res, 400, { error: 'Bot name must be 80 characters or fewer.' });
-
-    const apiKey = process.env.TBC_API_KEY;
-    if (!apiKey) return send(res, 500, { error: 'TBC connection is not configured.' });
-    const mcp = createMcpClient(apiKey);
-    await mcp.initialize();
-
-    const toolList = await mcp.listTools();
-    const available = toolList && Array.isArray(toolList.tools) ? toolList.tools.map(tool => tool.name) : [];
-    if (!available.includes('create_bot')) return send(res, 502, { error: 'TBC bot registration is unavailable.' });
-
-    const telegramResponse = await fetch('https://api.telegram.org/bot' + token + '/getMe');
-    let telegramData;
-    try { telegramData = await telegramResponse.json(); } catch (_) { telegramData = null; }
-    if (!telegramResponse.ok || !telegramData || telegramData.ok !== true ||
-        !telegramData.result || !telegramData.result.is_bot || !telegramData.result.id) {
-      return send(res, 422, { error: 'Telegram rejected this bot token. Check the token from BotFather.' });
-    }
-
-    const telegramBotId = String(telegramData.result.id);
-    const telegramUsername = String(telegramData.result.username || '').replace(/^@/, '').toLowerCase();
-    const created = await mcp.callTool('create_bot', {
-      bot_token: token, ...(name ? { bot_name: name } : {})
-    });
-    if (!created || created.isError || created.structuredContent?.isError) {
-      return send(res, 422, { error: 'Telebot Creator could not register this bot. Check the token and try again.' });
-    }
-
-    // TBC inventory is the source of truth. A numeric ID in create_bot's
-    // response is not enough: deleted, paused, or not-yet-imported bots must
-    // never be reported as successfully registered or written to ownership.
-    let confirmedBot = null;
-    let inventoryError = false;
-    for (let attempt = 0; attempt < 4 && !confirmedBot; attempt++) {
-      try {
-        const inventory = await mcp.callTool('list_bots', {});
-        const matches = extractBots(inventory).filter(bot =>
-          String(bot.username || '').replace(/^@/, '').toLowerCase() === telegramUsername
-        );
-        // If an older copy is in TBC's Recycle Bin and the same token is
-        // imported again, prefer the active record over the stale deleted one.
-        const activeMatches = matches.filter(bot => {
-          const status = String(bot.status || bot.state || '').toLowerCase();
-          return !/deleted|recycle|trash|permanent/.test(status);
-        });
-        const match = activeMatches.find(isRunning) || activeMatches[0] || null;
-        if (match) confirmedBot = match;
-      } catch (_) {
-        inventoryError = true;
-      }
-      if (!confirmedBot && attempt < 3) await new Promise(resolve => setTimeout(resolve, 1000));
-    }
-    const botid = confirmedBot ? getBotId(confirmedBot) : '';
-    if (!/^\d{3,}$/.test(botid)) {
-      return send(res, 502, { error: inventoryError
-        ? 'TBC inventory could not be verified. The bot was not added to your BotCreator account.'
-        : 'TBC received the request, but the bot is not present in the selected hosting account. No ownership was saved.' });
-    }
-    const tbcStatus = String(confirmedBot.status || confirmedBot.state || '').toLowerCase();
-    if (/deleted|recycle|paused|stopped|stop|suspend/.test(tbcStatus) || !isRunning(confirmedBot)) {
-      return send(res, 409, { error: /deleted|recycle/.test(tbcStatus)
-        ? 'TBC has this bot in its Recycle Bin. Restore it in TBC first; BotCreator has not confirmed an active registration.'
-        : 'TBC lists this bot as paused or stopped. Start it in TBC first; BotCreator has not confirmed an active registration.' });
-    }
-    try {
-      await ownershipRequest('POST', session.email, {
-        email: session.email,
-        tbc_bot_id: botid,
-        bot_name: name || telegramData.result.first_name || 'Telegram bot',
-        bot_username: telegramUsername
-      });
-    } catch (error) {
-      return send(res, error.status === 409 ? 409 : 502, {
-        error: error.status === 409
-          ? 'This bot is already linked to another website account.'
-          : 'TBC accepted the bot, but BotCreator could not save account ownership. Do not retry repeatedly; contact support if it remains missing.',
-        bot: { id: botid, name: name || telegramData.result.first_name || 'Telegram bot', username: telegramUsername }
-      });
-    }
-
-    return send(res, 201, {
-      success: true,
-      message: 'Bot successfully registered with Telebot Creator.',
-      bot: { id: botid, name: name || telegramData.result.first_name || 'Telegram bot', username: telegramUsername }
-    });
-  } catch (_) {
-    return send(res, 502, { error: 'Could not connect to Telebot Creator or the ownership database. Please try again shortly.' });
-  }
-};
       const bots = ownedRows.map(bot => {
         const live = liveById.get(bot.id);
         const app = appById.get(bot.id) || { app: false, appUrl: '', appName: '' };
