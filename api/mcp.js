@@ -132,7 +132,22 @@ async function runTool(name, args, email, client) {
     const current = unwrap(await client.call('get_command', { botid: id, command: normalized }));
     return { bot_id: id, command: normalized, code: codeFrom(current) };
   }
-  if (name === 'create_command') {\n    const command = String(args.command || '').trim();\n    if (!/^\\/?[A-Za-z0-9_]{1,32}$/.test(command)) throw new Error('Enter a valid command name, such as /start.');\n    const normalized = command.startsWith('/') ? command : '/' + command;\n    const available = unwrap(await client.call('list_commands', { botid: id }));\n    if (commandExists(available, normalized)) throw new Error('That command already exists. Read it with get_command_source and use replace_command_source instead.');\n    const code = String(args.code || '');\n    if (!code.trim()) throw new Error('TPY source cannot be empty.');\n    if (code.length > 262144) throw new Error('TPY source exceeds the 256 KB limit.');\n    unwrap(await client.call('validate_tpy', { code }));\n    unwrap(await client.call('save_command', { botid: id, command: normalized, code, admin_only: args.admin_only === true }));\n    const saved = unwrap(await client.call('get_command', { botid: id, command: normalized }));\n    if (codeFrom(saved) !== code) throw new Error('TBC did not verify the new command source.');\n    return { success: true, bot_id: id, command: normalized, created: true, verified: true, message: 'New TPY command created and verified.' };\n  }\n  if (name === 'replace_command_source') {
+  if (name === 'create_command') {
+    const requested = String(args.command || '').trim();
+    if (!/^\/?[A-Za-z0-9_]{1,32}$/.test(requested)) throw new Error('Enter a valid command name, such as /start.');
+    const normalized = requested.startsWith('/') ? requested : '/' + requested;
+    const available = unwrap(await client.call('list_commands', { botid: id }));
+    if (commandExists(available, normalized)) throw new Error('That command already exists. Read it with get_command_source and use replace_command_source instead.');
+    const code = String(args.code || '');
+    if (!code.trim()) throw new Error('TPY source cannot be empty.');
+    if (code.length > 262144) throw new Error('TPY source exceeds the 256 KB limit.');
+    unwrap(await client.call('validate_tpy', { code }));
+    unwrap(await client.call('save_command', { botid: id, command: normalized, code, admin_only: args.admin_only === true }));
+    const saved = unwrap(await client.call('get_command', { botid: id, command: normalized }));
+    if (codeFrom(saved) !== code) throw new Error('TBC did not verify the new command source.');
+    return { success: true, bot_id: id, command: normalized, created: true, verified: true, message: 'New TPY command created and verified.' };
+  }
+  if (name === 'replace_command_source') {
     const code = String(args.code || '');
     if (!code.trim()) throw new Error('TPY source cannot be empty.');
     if (code.length > 262144) throw new Error('TPY source exceeds the 256 KB limit.');
