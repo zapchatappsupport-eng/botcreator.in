@@ -74,7 +74,7 @@ async function readUpload(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_UPLOAD + 128 * 1024) throw new Error('File is larger than 10 MB.');
+    if (size > MAX_UPLOAD + 128 * 1024) throw new Error('Upload exceeds the 4 MB limit.');
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks);
@@ -105,7 +105,7 @@ async function readUpload(req) {
     pos = next;
   }
   if (!file || !file.data.length) throw new Error('Upload an HTML or ZIP file first.');
-  if (file.data.length > MAX_UPLOAD) throw new Error('File is larger than 10 MB.');
+  if (file.data.length > MAX_UPLOAD) throw new Error('Upload exceeds the 4 MB limit.');
   return { file, fields };
 }
 function safePath(path) {
@@ -202,6 +202,7 @@ module.exports = async function handler(req, res) {
     // Keep the trigger stable, valid and unique per bot (no hyphen from the Blob path).
     const command = '/miniappsetup' + botid;
     const verifyKey = 'mini_app_menu_verify_' + botid;
+    const nameKey = 'mini_app_menu_name_' + botid;
     const code = 'menu_button = {"type":"web_app","text":"Open","web_app":{"url":' + JSON.stringify(appUrl) + '}}\n' +
       // Set the bot-wide default. This works for every private chat and avoids
       // a per-chat lookup that can fail when Telegram has no chat record yet.
@@ -209,7 +210,8 @@ module.exports = async function handler(req, res) {
       'global_readback = str(bot.getChatMenuButton())\n' +
       'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\n' +
       '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\n' +
-      'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')'
+      'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')\n' +
+      'Bot.saveData(' + JSON.stringify(nameKey) + ', ' + JSON.stringify(JSON.stringify(appName)) + ')'
     // Keep a persistent, bot-specific setup command in TBC so the owner can
     // inspect the generated TPY source. save_command is an upsert, so re-uploads
     // safely replace this command with the latest Mini App URL.
