@@ -109,14 +109,13 @@ function commandNames(value) {
   return [];
 }
 const TOOLS = [
-  { name: 'account_action', description: "Manage an owned bot through Telebot Creator. Every action is restricted to a botid verified against this signed-in user's ownership list. Supports bot details/stats, command listing/search/export/create/edit/delete/import, validation/testing, start/stop, user and bot data reads, runtime errors, pending waits, broadcast history and messaging. Account-wide operations, bot creation/cloning, bot profile name/photo changes, and .env secret reads are not exposed because they cannot be safely scoped to one user's owned bots.", inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'], additionalProperties: false } },
+  { name: 'account_action', description: "Manage an owned bot through Telebot Creator. Every action is restricted to a botid verified against this signed-in user's ownership list. Supports bot details/stats, command listing/search/export/create/edit/delete/import, validation/testing, start/stop, user and bot data reads, runtime errors, pending waits, direct messaging and broadcasts. Account-wide operations, bot creation/cloning, bot profile name/photo changes, and .env secret reads are not exposed because they cannot be safely scoped to one user's owned bots.", inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'], additionalProperties: false } },
   { name: 'get_account_overview', description: 'Live overview of ONLY this authenticated account: total owned bots and each owned bot user count, running state and command count where TBC provides them.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'get_bot_stats', description: 'Live statistics for one owned bot: total users, points consumed, command count and running state.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' } }, required: ['bot_id'], additionalProperties: false } },
   { name: 'get_command_stats', description: 'Command usage and runtime error statistics for one owned bot. days: 1-30.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, days: { type: 'integer', minimum: 1, maximum: 30 } }, required: ['bot_id'], additionalProperties: false } },
   { name: 'get_user_data', description: 'Read data stored by one owned bot for a specific Telegram user.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, user_id: { type: 'string' }, name: { type: 'string' } }, required: ['bot_id','user_id'], additionalProperties: false } },
   { name: 'get_bot_data', description: 'Read data stored by one owned bot.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, name: { type: 'string' } }, required: ['bot_id','name'], additionalProperties: false } },
   { name: 'get_bot_errors', description: 'Read recent runtime errors for one owned bot.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['bot_id'], additionalProperties: false } },
-  { name: 'list_bot_broadcasts', description: 'Read broadcast history and delivery progress for one owned bot.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' } }, required: ['bot_id'], additionalProperties: false } },
   { name: 'list_my_bots', description: 'List only the Telegram bots owned by the authenticated BotCreator account.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'list_bot_commands', description: 'List commands on one of your bots. Use the numeric bot_id from list_my_bots.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string', description: 'Numeric TBC bot ID.' } }, required: ['bot_id'], additionalProperties: false } },
   { name: 'export_bot_source', description: 'Export the COMPLETE source of every command on one of your bots as plain text. Use this to inspect or copy the whole bot before editing individual commands.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' } }, required: ['bot_id'], additionalProperties: false } },
@@ -133,7 +132,7 @@ async function runTool(name, args, email, client) {
       'get_bot', 'start_bot', 'stop_bot', 'delete_bot',
       'list_deleted_commands', 'restore_command', 'import_commands', 'get_errors',
       'get_bot_stats', 'get_command_stats', 'get_user_data',
-      'get_bot_data', 'list_broadcasts', 'send_broadcast', 'send_message',
+      'get_bot_data', 'send_broadcast', 'send_message',
       'get_pending_wait', 'clear_wait', 'search_commands', 'get_command',
       'export_commands', 'list_commands', 'edit_command', 'save_command',
       'delete_command', 'validate_tpy', 'test_command'
@@ -154,7 +153,11 @@ async function runTool(name, args, email, client) {
       throw new Error('A botid from your own account is required for this action.');
     }
     if (action === 'delete_bot' && !String(input.confirm || '').trim()) throw new Error('Deleting a bot requires its exact username as confirmation.');
+    if (action === 'import_commands' && input.confirm !== 'REPLACE COMMANDS') throw new Error('Importing a complete command set requires confirm: REPLACE COMMANDS.');
+    if (action === 'import_commands') delete input.confirm;
     if (action === 'send_broadcast' && !String(input.text || '').trim()) throw new Error('A broadcast requires the exact message text.');
+    if (action === 'send_broadcast' && input.confirm !== 'SEND TO ALL USERS') throw new Error('A broadcast requires confirm: SEND TO ALL USERS after the exact message is approved.');
+    if (action === 'send_broadcast') delete input.confirm;
     return unwrap(await client.call(action, input));
   }
   if (name === 'get_account_overview') {
