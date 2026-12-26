@@ -103,7 +103,7 @@ function commandNames(value) {
   return [];
 }
 const TOOLS = [
-  { name: 'account_action', description: 'Use a supported Telebot Creator account operation. This gives the AI account-level management across all bots owned by the authenticated account. Examples: get_bot, create_bot, clone_bot, start_bot, stop_bot, delete_bot, list_deleted_commands, restore_command, import_commands, get_errors, get_bot_stats, get_command_stats, get_ads_stats, get_user_data, get_bot_data, list_broadcasts, send_broadcast, send_message, get_pending_wait, clear_wait. For bot operations, provide botid. Never reveal .env secrets. Destructive actions require the exact confirmation required by TBC.', inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'], additionalProperties: false } },
+  { name: 'account_action', description: 'Manage an owned bot through Telebot Creator. Every action is restricted to a botid verified against this signed-in user's ownership list. Supports bot details/stats, command listing/search/export/create/edit/delete/import, validation/testing, start/stop, user and bot data reads, runtime errors, pending waits, broadcast history and messaging. Account-wide operations, bot creation/cloning, bot profile name/photo changes, and .env secret reads are not exposed because they cannot be safely scoped to one user's owned bots.', inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'], additionalProperties: false } },
   { name: 'get_account_overview', description: 'Live overview of ONLY this authenticated account: total owned bots and each owned bot user count, running state and command count where TBC provides them.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'get_bot_stats', description: 'Live statistics for one owned bot: total users, points consumed, command count and running state.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' } }, required: ['bot_id'], additionalProperties: false } },
   { name: 'get_command_stats', description: 'Command usage and runtime error statistics for one owned bot. days: 1-30.', inputSchema: { type: 'object', properties: { bot_id: { type: 'string' }, days: { type: 'integer', minimum: 1, maximum: 30 } }, required: ['bot_id'], additionalProperties: false } },
@@ -124,9 +124,9 @@ async function runTool(name, args, email, client) {
   if (name === 'account_action') {
     const action = String(args.action || '');
     const allowedActions = new Set([
-      'get_bot', 'create_bot', 'clone_bot', 'start_bot', 'stop_bot', 'delete_bot',
+      'get_bot', 'start_bot', 'stop_bot', 'delete_bot',
       'list_deleted_commands', 'restore_command', 'import_commands', 'get_errors',
-      'get_bot_stats', 'get_command_stats', 'get_ads_stats', 'get_user_data',
+      'get_bot_stats', 'get_command_stats', 'get_user_data',
       'get_bot_data', 'list_broadcasts', 'send_broadcast', 'send_message',
       'get_pending_wait', 'clear_wait', 'search_commands', 'get_command',
       'export_commands', 'list_commands', 'edit_command', 'save_command',
