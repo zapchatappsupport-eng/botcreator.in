@@ -210,8 +210,7 @@ module.exports = async function handler(req, res) {
       'global_readback = str(bot.getChatMenuButton())\n' +
       'if "web_app" not in global_readback or "Open" not in global_readback or ' + JSON.stringify(appUrl) + ' not in global_readback:\n' +
       '    raise ValueError("Telegram did not confirm the global Mini App menu button.")\n' +
-      'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(appUrl) + ')\n' +
-      'Bot.saveData(' + JSON.stringify(nameKey) + ', ' + JSON.stringify(JSON.stringify(appName)) + ')'
+      'Bot.saveData(' + JSON.stringify(verifyKey) + ', ' + JSON.stringify(JSON.stringify({ url: appUrl, name: appName })) + ')'
     // Keep a persistent, bot-specific setup command in TBC so the owner can
     // inspect the generated TPY source. save_command is an upsert, so re-uploads
     // safely replace this command with the latest Mini App URL.
