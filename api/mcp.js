@@ -153,13 +153,19 @@ async function runTool(name, args, email, client) {
   }
   if (name === 'get_account_overview') {
     const live = unwrap(await client.call('list_bots', { limit: 1000 }));
-    const rows = Array.isArray(live) ? live : (live && Array.isArray(live.bots) ? live.bots : []);
+    let rows = Array.isArray(live) ? live : (live && Array.isArray(live.bots) ? live.bots : []);
+    if (typeof live === 'string') {
+      rows = live.split(/\\r?\\n/).map(line => {
+        const m = line.match(/^\\s*(\\d+)\\s+(@\\S+)\\s+(.+?)\\s+\\[([^\\]]+)\\]\\s+(\\d+)\\s+users?\\s*$/i);
+        return m ? { id: m[1], username: m[2], name: m[3], running: m[4], users: Number(m[5]) } : null;
+      }).filter(Boolean);
+    }
     const byId = new Map(rows.map(x => [String(x.id || x.botid || x.bot_id || ''), x]));
     const bots = owned.map(o => {
       const b = byId.get(o.id) || {};
-      return { bot_id: o.id, name: b.name || o.name, username: b.username || o.username, running: b.running ?? b.is_running ?? b.status ?? null, total_users: b.users ?? b.user_count ?? b.total_users ?? null, command_count: b.command_count ?? b.commands_count ?? null };
+      return { bot_id: o.id, name: b.name || o.name, username: b.username || o.username, running: b.running ?? b.is_running ?? b.status ?? null, total_users: b.users ?? b.user_count ?? b.total_users ?? null, command_count: b.command_count ?? b.commands_count ?? b.commands ?? null };
     });
-    return { total_bots: owned.length, bots, note: 'Null metrics mean TBC did not include that field in its bot inventory response.' };
+    return { total_bots: owned.length, bots, note: 'Only bots verified as owned by this signed-in BotCreator account are included.' };
   }
   if (name === 'list_my_bots') return owned;
   const id = String(args.bot_id || '');
