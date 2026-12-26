@@ -97,6 +97,12 @@ function commandAdminOnly(value) {
   return undefined;
 }
 function commandNames(value) {
+  if (typeof value === 'string') {
+    return value.split(/\r?\n/).map(line => {
+      const match = line.match(/^\s*(\/?[A-Za-z0-9_]{1,32})\s+\[\d+\s+chars?\]/i);
+      return match ? match[1] : null;
+    }).filter(Boolean);
+  }
   if (Array.isArray(value)) return value.map(x => typeof x === 'string' ? x : x && (x.command || x.name)).filter(Boolean).map(String);
   if (value && Array.isArray(value.commands)) return commandNames(value.commands);
   if (value && Array.isArray(value.items)) return commandNames(value.items);
