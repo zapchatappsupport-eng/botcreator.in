@@ -173,24 +173,19 @@ module.exports = async function handler(req, res) {
         const liveOwned = ownedRows.filter(bot => liveById.has(bot.id));
         for (let i = 0; i < liveOwned.length; i += 10) {
           await Promise.all(liveOwned.slice(i, i + 10).map(async bot => {
-            const urlKey = 'mini_app_menu_verify_' + bot.id;
-            const nameKey = 'mini_app_menu_name_' + bot.id;
+            const appKey = 'mini_app_menu_verify_' + bot.id;
             try {
-              const [urlResult, nameResult] = await Promise.all([
-                mcp.callTool('get_bot_data', { botid: bot.id, name: urlKey }),
-                mcp.callTool('get_bot_data', { botid: bot.id, name: nameKey })
-              ]);
-              const readValue = (result, key) => {
-                const value = contentValue(result);
-                const output = typeof value === 'string' ? value : responseText(value);
-                const marker = key + ' = ';
-                const position = output.indexOf(marker);
-                if (position < 0) return '';
-                const raw = output.slice(position + marker.length).trim();
-                try { return JSON.parse(raw); } catch (_) { return raw.replace(/^["']|["']$/g, ''); }
-              };
-              const appUrl = readValue(urlResult, urlKey);
-              const appName = readValue(nameResult, nameKey);
+              const result = await mcp.callTool('get_bot_data', { botid: bot.id, name: appKey });
+              const value = contentValue(result);
+              const output = typeof value === 'string' ? value : responseText(value);
+              const marker = appKey + ' = ';
+              const position = output.indexOf(marker);
+              if (position < 0) return;
+              const raw = output.slice(position + marker.length).trim();
+              let stored;
+              try { stored = JSON.parse(raw); } catch (_) { stored = raw.replace(/^["']|["']$/g, ''); }
+              const appUrl = stored && typeof stored === 'object' ? stored.url : stored;
+              const appName = stored && typeof stored === 'object' ? stored.name : 'Mini App';
               if (typeof appUrl === 'string' && appUrl.startsWith('https://')) {
                 appById.set(bot.id, { app: true, appUrl, appName: String(appName || 'Mini App') });
               }
