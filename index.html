@@ -225,7 +225,7 @@ const P={
  custom:b=>['Customize',inp('bn','Bot name',b.n)+inp('bd','Description',b.desc)+btn('savecu','Apply Changes')],
  stats:b=>{const s=b.stats||{},f=x=>x==null?'—':Number(x).toLocaleString('en-IN');return ['Info & Statistics',`<div class="big-stat"><small>Impressions</small><b>${f(s.impressions)}</b></div><div class="two"><div><small>Users</small><b>${f(s.users)}</b></div><div><small>Messages</small><b>${f(s.messages)}</b></div></div><div class="box">${row('noop','Username','@'+e(b.u),'')}</div><p class="note">${b.stats?'Live numbers from your backend.':'No stats returned by the backend yet.'}</p>`]},
  api:()=>['API Credentials',`<p class="note">Your BotCreator MCP API key is available securely from your account connection page.</p><div class="box"><div class="it"><span class="tx"><b>MCP API key</b><small>Personal key for your account</small></span><a class="cta" href="/mcp/connect">Open API Key</a></div></div><p class="note">Keep your key private. It allows AI tools to edit commands on your bots.</p>`],
- mcp:()=>['Connect AI (MCP)',`<p class="note">Connect an MCP-compatible AI to BotCreator. It can read your bot commands, write TPY source, and save changes to Telebot Creator. Access is restricted to bots linked to your account.</p><div class="box"><div class="it"><span class="tx"><b>MCP server URL</b><small>https://botcreator.in/mcp</small></span><button class="mini" data-a="copymcp">Copy</button></div></div><a class="cta" href="/mcp/connect">Get Your API Key</a>`],
+ mcp:()=>['Connect AI (MCP)',`<p class="note">Connect an MCP-compatible AI to BotCreator. It can read your bot commands, write TPY source, and save changes to Telebot Creator. Access is restricted to bots linked to your account.</p><div class="box"><div class="it"><span class="tx"><b>MCP server URL</b><small>https://www.botcreator.in/mcp</small></span><button class="mini" data-a="copymcp">Copy</button></div></div><a class="cta" href="/mcp/connect">Get Your API Key</a>`],
  pass:()=>['Change Password',inp('pa','Current password','','password')+inp('pb','New password','','password')+btn('savepass','Update Password')],
  mail:()=>['Change Email',inp('ea','New email','','email')+btn('saveemail','Send Verification Code')+'<p class="note">Both emails are verified. Bots, settings and Mini Apps stay with you. If the new email already has an account, the transfer is rejected.</p>'],
  ask:()=>['Ask Question','<textarea class="f" id="askmsg" aria-label="Your question" placeholder="Type your question"></textarea>'+btn('sendask','Send')],
@@ -250,7 +250,7 @@ document.addEventListener('change',ev=>{if(ev.target&&ev.target.id==='src-comman
 document.addEventListener('click',async ev=>{
  if(ev.target.closest('a.uname'))return;const t=ev.target.closest('[data-a]');if(!t)return;
  const a=t.dataset.a,i=+t.dataset.i,b=cur()||EMPTY;
- if(a=='copymcp'){try{await navigator.clipboard.writeText('https://botcreator.in/mcp');toast('MCP URL copied.','success')}catch(_){toast('Copy is unavailable. Copy the URL manually.')}return}
+ if(a=='copymcp'){try{await navigator.clipboard.writeText('https://www.botcreator.in/mcp');toast('MCP URL copied.','success')}catch(_){toast('Copy is unavailable. Copy the URL manually.')}return}
  if(a=='tpl'){edit=i;show('tpl');return}
  if(a=='clone'){edit=i;show('clone');return}
  if(a=='cmds'){const r=await guard(()=>call('GET',`/bots/${b.id}/commands`));if(!r)return;b.cmd=r.commands||[];show('cmds');return}
