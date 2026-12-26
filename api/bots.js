@@ -167,9 +167,7 @@ module.exports = async function handler(req, res) {
         } catch (_) { mcp = null; }
       }
 
-      // Mini App activation proof is stored on the bot itself in TBC. Read
-      // only the two BotCreator-owned keys so the dashboard can rebuild its
-      // Mini Apps list after refresh without relying on in-memory browser state.
+      // Rebuild the Mini Apps list from the proof keys stored on each owned bot.
       const appById = new Map();
       if (mcp) {
         const liveOwned = ownedRows.filter(bot => liveById.has(bot.id));
@@ -184,27 +182,34 @@ module.exports = async function handler(req, res) {
               ]);
               const readValue = (result, key) => {
                 const value = contentValue(result);
-                const text = typeof value === 'string' ? value : responseText(value);
-                const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\      const liveById = new Map();
-      if (process.env.TBC_API_KEY && ownedRows.length) {
-        try {
-          const mcp = createMcpClient(process.env.TBC_API_KEY);
-          await mcp.initialize();
-          const inventory = await mcp.callTool('list_bots', {});
-          for (const bot of extractBots(inventory)) liveById.set(getBotId(bot), bot);
-        } catch (_) {}
+                const output = typeof value === 'string' ? value : responseText(value);
+                const marker = key + ' = ';
+                const position = output.indexOf(marker);
+                if (position < 0) return '';
+                const raw = output.slice(position + marker.length).trim();
+                try { return JSON.parse(raw); } catch (_) { return raw.replace(/^["']|["']$/g, ''); }
+              };
+              const appUrl = readValue(urlResult, urlKey);
+              const appName = readValue(nameResult, nameKey);
+              if (typeof appUrl === 'string' && appUrl.startsWith('https://')) {
+                appById.set(bot.id, { app: true, appUrl, appName: String(appName || 'Mini App') });
+              }
+            } catch (_) {}
+          }));
+        }
       }
       const bots = ownedRows.map(bot => {
         const live = liveById.get(bot.id);
+        const app = appById.get(bot.id) || { app: false, appUrl: '', appName: '' };
         return {
           id: bot.id,
           name: live ? getBotName(live) : String(bot.name || 'Telegram bot'),
           username: live ? String(live.username || '') : String(bot.username || ''),
           on: live ? isRunning(live) : false,
+          ...app,
           cmd: [], env: [], code: '', desc: ''
         };
-      });');
-                const match = text.match(new RegExp('(?:^|\\n)\\s*' + escaped + '\\s*=\\s*("(?:\\\\.|[^"\\\\])*"|.+?)\\s*
+      });
       return send(res, 200, { bots });
     }
 
