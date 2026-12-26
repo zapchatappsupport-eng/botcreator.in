@@ -304,19 +304,6 @@ module.exports = async function handler(req, res) {
     return send(res, 502, { error: 'Could not connect to Telebot Creator or the ownership database. Please try again shortly.' });
   }
 };
-,'m'));
-                if (!match) return '';
-                try { return JSON.parse(match[1]); } catch (_) { return match[1].replace(/^["']|["']$/g, ''); }
-              };
-              const appUrl = readValue(urlResult, urlKey);
-              const appName = readValue(nameResult, nameKey);
-              if (typeof appUrl === 'string' && /^https:\\/\\//i.test(appUrl)) {
-                appById.set(bot.id, { app: true, appUrl, appName: String(appName || 'Mini App') });
-              }
-            } catch (_) {}
-          }));
-        }
-      }
       const bots = ownedRows.map(bot => {
         const live = liveById.get(bot.id);
         const app = appById.get(bot.id) || { app: false, appUrl: '', appName: '' };
