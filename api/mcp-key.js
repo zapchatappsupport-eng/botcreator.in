@@ -11,7 +11,9 @@ function makeKey(email) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', 'https://botcreator.in');
+  const origin = String(req.headers.origin || '');
+  const allowed = ['https://botcreator.in', 'https://www.botcreator.in'];
+  res.setHeader('Access-Control-Allow-Origin', allowed.includes(origin) ? origin : 'https://botcreator.in');
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
