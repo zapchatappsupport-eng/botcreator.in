@@ -192,11 +192,32 @@ async function runTool(name, args, email, client) {
       };
     });
     if (name === 'list_my_bots') return bots;
+    const enriched = [];
+    for (let i = 0; i < bots.length; i += 10) {
+      const batch = await Promise.all(bots.slice(i, i + 10).map(async bot => {
+        if (String(bot.running || '').toUpperCase() === 'DELETED BOT') return bot;
+        try {
+          const stats = unwrap(await client.call('get_bot_stats', { botid: bot.bot_id }));
+          return {
+            ...bot,
+            name: stats.name || bot.name,
+            username: stats.username ? (String(stats.username).startsWith('@') ? stats.username : '@' + stats.username) : bot.username,
+            running: stats.running ?? bot.running,
+            total_users: stats.all_time_users ?? stats.total_users ?? bot.total_users,
+            points_used: stats.points_used ?? null,
+            command_count: stats.commands ?? stats.command_count ?? bot.command_count
+          };
+        } catch (_) {
+          return bot;
+        }
+      }));
+      enriched.push(...batch);
+    }
     return {
-      total_bots: bots.length,
-      bots,
-      ownership_records_not_in_live_inventory: owned.length - bots.length,
-      note: 'Only bots present in the live Telebot Creator inventory and verified as owned by this signed-in BotCreator account are included.'
+      total_bots: enriched.length,
+      bots: enriched,
+      ownership_records_not_in_live_inventory: owned.length - enriched.length,
+      note: 'Only bots present in the live Telebot Creator inventory and verified as owned by this signed-in BotCreator account are included. Per-bot statistics are fetched live where available.'
     };
   }
   const id = String(args.bot_id || '');
