@@ -27,7 +27,7 @@ module.exports = async function handler(req, res) {
   try {
     return res.status(200).json({
       apiKey: makeKey(session.email),
-      endpoint: 'https://botcreator.in/mcp',
+      endpoint: 'https://www.botcreator.in/mcp',
       account: session.email
     });
   } catch (_) {
