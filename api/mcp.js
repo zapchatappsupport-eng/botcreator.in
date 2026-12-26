@@ -79,9 +79,22 @@ function codeFrom(value) {
   if (typeof value === 'string') return value.replace(/^\x60\x60\x60(?:python|tpy)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '');
   if (value && typeof value === 'object') {
     for (const key of ['code', 'source', 'tpy']) if (typeof value[key] === 'string') return value[key];
-    if (value.structuredContent) return codeFrom(value.structuredContent);
+    for (const key of ['structuredContent', 'result', 'data']) if (value[key] !== undefined) {
+      const nested = codeFrom(value[key]);
+      if (nested) return nested;
+    }
   }
   return '';
+}
+function commandExists(value, command) {
+  return commandNames(value).some(name => String(name).trim() === command);
+}
+function commandAdminOnly(value) {
+  if (!value || typeof value !== 'object') return undefined;
+  if (typeof value.admin_only === 'boolean') return value.admin_only;
+  if (typeof value.adminOnly === 'boolean') return value.adminOnly;
+  if (value.structuredContent) return commandAdminOnly(value.structuredContent);
+  return undefined;
 }
 function commandNames(value) {
   if (Array.isArray(value)) return value.map(x => typeof x === 'string' ? x : x && (x.command || x.name)).filter(Boolean).map(String);
@@ -108,6 +121,8 @@ async function runTool(name, args, email, client) {
   if (!/^\/?[A-Za-z0-9_]{1,32}$/.test(command)) throw new Error('Enter a valid command name, such as /start.');
   const normalized = command.startsWith('/') ? command : '/' + command;
   if (name === 'get_command_source') {
+    const available = unwrap(await client.call('list_commands', { botid: id }));
+    if (!commandExists(available, normalized)) throw new Error('That command does not exist on this bot.');
     const current = unwrap(await client.call('get_command', { botid: id, command: normalized }));
     return { bot_id: id, command: normalized, code: codeFrom(current) };
   }
@@ -115,11 +130,14 @@ async function runTool(name, args, email, client) {
     const code = String(args.code || '');
     if (!code.trim()) throw new Error('TPY source cannot be empty.');
     if (code.length > 262144) throw new Error('TPY source exceeds the 256 KB limit.');
+    const available = unwrap(await client.call('list_commands', { botid: id }));
+    if (!commandExists(available, normalized)) throw new Error('That command does not exist. This tool only replaces existing commands.');
     const current = unwrap(await client.call('get_command', { botid: id, command: normalized }));
     const liveCode = codeFrom(current);
     if (liveCode !== String(args.expected_code)) throw new Error('The live command changed. Read it again before saving.');
     unwrap(await client.call('validate_tpy', { code }));
-    unwrap(await client.call('save_command', { botid: id, command: normalized, code }));
+    const adminOnly = commandAdminOnly(current);
+    unwrap(await client.call('save_command', { botid: id, command: normalized, code, ...(adminOnly === undefined ? {} : { admin_only: adminOnly }) }));
     const saved = unwrap(await client.call('get_command', { botid: id, command: normalized }));
     if (codeFrom(saved) !== code) throw new Error('TBC did not verify the saved source.');
     return { success: true, bot_id: id, command: normalized, verified: true, message: 'TPY source saved and verified.' };
