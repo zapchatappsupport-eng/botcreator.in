@@ -184,6 +184,9 @@ module.exports = async function handler(req, res) {
               const raw = output.slice(position + marker.length).trim();
               let stored;
               try { stored = JSON.parse(raw); } catch (_) { stored = raw.replace(/^["']|["']$/g, ''); }
+              if (typeof stored === 'string' && stored.trim().startsWith('{')) {
+                try { stored = JSON.parse(stored); } catch (_) {}
+              }
               const appUrl = stored && typeof stored === 'object' ? stored.url : stored;
               const appName = stored && typeof stored === 'object' ? stored.name : 'Mini App';
               if (typeof appUrl === 'string' && appUrl.startsWith('https://')) {
