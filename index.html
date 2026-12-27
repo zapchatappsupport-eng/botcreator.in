@@ -1906,12 +1906,25 @@ document.addEventListener('click',async e=>{
   if(code.readOnly||(!isNew&&orig===null))return;
   let name=isNew?inp.value.trim():cmd; if(isNew&&name&&name[0]!=='/')name='/'+name;
   if(!name)return status('Enter a command name');
-  const v=code.value;b.disabled=true;b.textContent='Saving...';
+  const tidy=x=>String(x).replace(/\r\n?/g,'\n').replace(/[ \t]+$/gm,'').replace(/\s+$/,'');
+  const v=tidy(code.value);b.disabled=true;b.textContent='Saving...';
+  const added=()=>{if(!isNew)return;sel.add(new Option(name,name),sel.options.length-1);sel.value=name;cmd=name;inp.hidden=true};
   try{
     await mcp(isNew?'create_command':'replace_command_source',{bot_id:botId,command:name,code:v,...(isNew?{}:{expected_code:orig})});
-    if(isNew){sel.add(new Option(name,name),sel.options.length-1);sel.value=name;cmd=name;inp.hidden=true}
-    orig=v;status('Saved');
-  }catch(x){status('Not saved');alert(x.message)}
+    added();orig=v;status('Saved');
+  }catch(x){
+    let back=null;
+    if(/did not verify/i.test(x.message)){
+      for(let i=0;i<3;i++){
+        await new Promise(r=>setTimeout(r,1500));
+        try{back=(await mcp('get_command_source',{bot_id:botId,command:name})).code}catch(e){}
+        if(back!==null&&tidy(back)===v)break;
+      }
+    }
+    if(back!==null){added();orig=back}
+    if(back!==null&&tidy(back)===v)status('Saved');
+    else{status('Not saved');alert(x.message+(back===null?'':'\n\nSent '+v.length+' characters. Telebot Creator returned '+back.length+':\n'+back.slice(0,200)))}
+  }
   b.disabled=false;
 },true);
 function gate(){
