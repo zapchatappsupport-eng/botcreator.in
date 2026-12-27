@@ -1918,6 +1918,8 @@ async function openEditor(){
   orig=null;cmd='';sel.replaceChildren();setCode('Loading...');code.readOnly=true;
   if(!bot){setCode('Bot not found. Reload the page.');return}
   const id=botId=String(bot.id), had=box(id).list;
+  sel.hidden=mode==='code';inp.hidden=true;
+  if(mode==='code')return openAll(id);
   if(had){fill(had);openCmd(sel.value)}
   try{const list=await getList(id);if(botId!==id)return;fill(list);if(!had||sel.value!==cmd&&cmd!=='+')openCmd(sel.value)}
   catch(e){if(!had)setCode(brand(e.message))}
@@ -1937,6 +1939,7 @@ $q('#bots .list').addEventListener('click',e=>{
 document.addEventListener('click',async e=>{
   if(!e.target.closest('#edSave'))return;
   e.stopImmediatePropagation();
+  if(mode==='code')return saveAll();
   const b=el('edSave'), isNew=cmd==='+', id=botId;
   if(code.readOnly||(!isNew&&orig===null))return;
   let name=isNew?inp.value.trim():cmd; if(isNew&&name&&name[0]!=='/')name='/'+name;
@@ -1959,6 +1962,82 @@ document.addEventListener('click',async e=>{
   }catch(x){status('Not saved');alert('Bot Creator Error: '+brand(x.message))}
   b.disabled=false;
 },true);
+let all=null;
+const act=async(action,args)=>mcp('account_action',{action,arguments:args});
+const rawCode=v=>{if(typeof v==='string')return v.replace(/^```(?:python|tpy)?\s*/i,'').replace(/\s*```$/,'');for(const k of ['code','source','tpy','result','data'])if(v&&v[k]!==undefined)return rawCode(v[k]);return ''};
+const names=v=>Array.isArray(v)?v.map(x=>typeof x==='string'?x:x.command||x.name):v&&typeof v==='object'?names(v.commands||v.items||v.result||[]):String(v).split('\n').map(l=>(l.match(/^\s*(.+?)\s+\[\d+\s+chars?\]/i)||[])[1]).filter(Boolean);
+const block=(n,c)=>'Command: '+n+'\n---\n'+c+'\n---';
+async function openAll(id){
+  all=null;code.readOnly=true;setCode('Loading full bot code...');
+  try{
+    const list=names(await act('list_commands',{bot_id:id})).filter(n=>n!=='.env'), raw={};
+    for(let i=0;i<list.length;i+=5)await Promise.all(list.slice(i,i+5).map(async n=>raw[n]=rawCode(await act('get_command',{bot_id:id,command:n}))));
+    if(botId!==id||mode!=='code')return;
+    all=raw;code.placeholder='Command: /start\n---\nyour TPY code\n---';
+    setCode(list.map(n=>block(n,unwrap(raw[n]))).join('\n\n'));code.readOnly=false;
+  }catch(e){if(botId===id)setCode(brand(e.message))}
+}
+function parse(text){
+  const L=text.split('\n'), out=[];
+  const head=i=>(L[i]||'').match(/^Command:\s*(\S.*?)\s*$/i)&&(L[i+1]||'').trim()==='---';
+  const old=i=>(L[i]||'').match(/^#\s*command:\s*(\S+)\s*$/i);
+  if(L.some((_,i)=>head(i))){
+    for(let i=0;i<L.length;i++){
+      if(!head(i))continue;
+      const n=L[i].replace(/^Command:\s*/i,'').trim(); let j=i+2, end=-1;
+      for(;j<L.length;j++){if(L[j].trim()!=='---')continue;let k=j+1;while(k<L.length&&!L[k].trim())k++;if(k>=L.length||head(k)){end=j;break}}
+      if(end<0)throw new Error(n+' has no closing --- line.');
+      out.push([n,L.slice(i+2,end).join('\n')]);i=end;
+    }
+  }else if(L.some((_,i)=>old(i))){
+    let cur=null;
+    L.forEach((line,i)=>{const m=old(i);if(m)out.push(cur=['/'+m[1].replace(/^\//,''),'']);else if(cur)cur[1]+=line+'\n';else if(line.trim())throw new Error('Code found above the first command line.')});
+  }else out.push(['',text]);
+  return out.map(([n,c])=>[n,tidy(c)]);
+}
+async function saveAll(){
+  const id=botId, b=el('edSave'); if(!all||code.readOnly)return;
+  let parts;
+  try{parts=parse(tidy(code.value))}catch(e){return alert('Bot Creator Error: '+e.message)}
+  if(!tidy(code.value))return status('Write something first');
+  if(parts.length===1&&!parts[0][0]){if(!confirm('No command name found. Save this code as /start?'))return;parts[0][0]='/start'}
+  if(new Set(parts.map(x=>x[0])).size!==parts.length)return alert('Bot Creator Error: a command appears twice.');
+  b.disabled=true;let now='';
+  try{
+    for(const [n,body] of parts){
+      if(!body||(n in all&&tidy(unwrap(all[n]))===body))continue;
+      now=n;b.textContent='Saving '+n+'...';
+      if(n in all&&/^\/[A-Za-z0-9_]{1,32}$/.test(n)){
+        try{await mcp('replace_command_source',{bot_id:id,command:n,code:body,expected_code:all[n]})}
+        catch(x){if(!/did not verify/i.test(x.message)||tidy(rawCode(await act('get_command',{bot_id:id,command:n})))!==body)throw x}
+      }else await act('save_command',{bot_id:id,command:n,code:body});
+      all[n]=body;box(id).src[n]=body;
+    }
+    box(id).list=null;status('Saved');
+  }catch(x){status('Not saved');alert('Bot Creator Error'+(now?' in '+now:'')+': '+brand(x.message))}
+  b.disabled=false;
+}
+/* live bot profile photos from Telegram */
+let stamp=Date.now();
+function photo(box,user){
+  if(!box||!user)return;
+  const src='https://t.me/i/userpic/320/'+user+'.jpg?t='+stamp;
+  if(box.dataset.src===src&&(box.querySelector('img')||box.dataset.none))return;
+  box.dataset.src=src;box.dataset.none='1';
+  const i=new Image();i.alt='';i.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';
+  i.onload=()=>{if(box.dataset.src===src){delete box.dataset.none;box.replaceChildren(i)}};
+  i.onerror=()=>{};i.src=src;
+}
+function photos(){
+  document.querySelectorAll('#bots .list li').forEach(li=>photo(li.querySelector('.pfp'),li.querySelector('small')?.textContent.slice(1)));
+  document.querySelectorAll('.top3 ol li').forEach(li=>photo(li.querySelector('.pfp'),li.querySelector('b')?.textContent.slice(1)));
+  const d=el('dPfp'),u=el('dUser').textContent.trim().replace(/^@/,'');
+  if(d&&u){if(d.dataset.user!==u){d.dataset.user=u;delete d.dataset.src;d.textContent=el('dName').textContent.charAt(0).toUpperCase()}photo(d,u)}
+}
+const watch=new MutationObserver(()=>photos());
+['#bots .list','.top3 ol','#dUser'].forEach(q=>$q(q)&&watch.observe($q(q),{childList:true,subtree:true,characterData:true}));
+const newPhotos=()=>{if(!document.hidden){stamp=Date.now();photos()}};
+setInterval(newPhotos,60000);document.addEventListener('visibilitychange',newPhotos);
 function gate(){
   const u8=Uint8Array.from(atob(GATE_B64),c=>c.charCodeAt(0));
   const url=URL.createObjectURL(new Blob([new TextDecoder().decode(u8)],{type:'text/html'}));
