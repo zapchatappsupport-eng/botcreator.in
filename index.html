@@ -1126,6 +1126,7 @@ html,body{touch-action:pan-x pan-y}
       addBot(d.bot.name, user);
       document.getElementById('botNote')?.setAttribute('hidden','');
       window.bcCounts();
+      window.bcReload();
       err.textContent = '';
       close();
       window.botPopup('@' + user);
@@ -1790,9 +1791,11 @@ document.addEventListener('click',async e=>{
 const card=(title,value)=>document.querySelectorAll('h3').forEach(h=>{if(h.textContent.trim()===title&&h.nextElementSibling)h.nextElementSibling.textContent=value});
 window.bcCounts=()=>{
   const n=document.querySelectorAll('#bots .list li').length, c=document.getElementById('count');
+  const ul=document.querySelector('#bots .list'); if(ul)ul.style.display=n?'':'none';
+  const top=document.querySelector('.top3'); if(top)top.style.display=n?'':'none';
   const el=document.querySelector('#bots p span'); if(el){el.textContent=n+' bots';[el.nextElementSibling,el.nextElementSibling?.nextElementSibling].forEach(x=>x&&(x.hidden=true))}
-  if(c)c.textContent='\u2014';
 };
+window.bcReload=()=>load();
 async function load(){
   profile();note('Loading your bots...');
   const list=document.querySelector('#bots .list'); list.textContent='';
@@ -1809,9 +1812,108 @@ async function load(){
     card('Running bots',live.filter(b=>b.on).length);card('Mini Apps',live.filter(b=>b.app).length);
     window.bcCounts();
     note(live.length?'':'No bots are linked to this account yet.');
+    el('count').textContent=0;card('Commands run',0);card('Commands',0);
+    if(live.length)refresh();else{homeSetup();mostActive()}
     const t=document.getElementById('time'); if(t)t.textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   }catch(e){note('Could not load bots: '+e.message)}
 }
+
+async function mcp(name,args){
+  apiKey=apiKey||await getKey();
+  const r=await fetch('/api/mcp',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args||{}}})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||d.error||!d.result)throw new Error(d.error?.message||d.error||'Telebot Creator did not respond.');
+  return d.result.structuredContent;
+}
+const $q=x=>document.querySelector(x), el=id=>document.getElementById(id);
+const uname=b=>String(b.username||b.id).replace(/^@/,'');
+const rename=(a,b)=>document.querySelectorAll('h3,span,p').forEach(n=>{if(!n.children.length&&n.textContent.trim()===a)n.textContent=b});
+function mostActive(){
+  const box=$q('.top3'); if(!box)return;
+  box.style.display=live.length?'':'none';
+  const top=[...live].sort((a,b)=>(b.users||0)-(a.users||0)).slice(0,3), max=Math.max(1,...top.map(b=>b.users||0));
+  box.querySelector('ol').replaceChildren(...top.map((b,i)=>{
+    const li=document.createElement('li');
+    li.innerHTML='<span class="rank"></span><span class="pfp"></span><div class="info"><div class="row"><b></b><span></span></div><div class="fill"><i></i></div></div>';
+    li.querySelector('.rank').textContent=i+1;li.querySelector('.pfp').textContent=b.name.charAt(0).toUpperCase();
+    li.querySelector('b').textContent='@'+uname(b);li.querySelector('.row span').textContent=(b.users??'\u2014')+' users';
+    li.querySelector('i').style.width=((b.users||0)/max*100)+'%';return li;
+  }));
+}
+function homeSetup(){
+  const c=el('count'); if(!c)return;
+  rename('Active users','Total users');rename('Commands run','Commands');
+  rename('In the last 24 hours','Across all your bots');
+  let n=c.nextElementSibling?.nextElementSibling;while(n){n.style.display='none';n=n.nextElementSibling}
+  document.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()==='6h')b.parentElement.style.display='none'});
+  document.querySelectorAll('small').forEach(x=>{if(x.textContent==='24h')x.remove()});
+}
+let lastSync=0;
+async function refresh(){
+  if(!session())return;
+  homeSetup();mostActive();
+  try{
+    const o=await mcp('get_account_overview');
+    const by=new Map(o.bots.map(x=>[String(x.bot_id),x]));
+    let users=0,cmds=0;
+    live.forEach(b=>{const x=by.get(String(b.id));if(!x)return;
+      b.users=Number(x.total_users)||0;users+=b.users;cmds+=Number(x.command_count)||0;
+      document.querySelectorAll('#bots .list li').forEach(li=>{if(li.querySelector('small')?.textContent==='@'+uname(b)){const u=li.querySelector('.users');if(u)u.textContent=b.users}});
+    });
+    el('count').textContent=users;card('Commands',cmds);mostActive();
+    lastSync=Date.now();const t=el('time');if(t)t.textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  }catch(e){note('Live stats unavailable: '+e.message)}
+}
+setInterval(()=>{if(!document.hidden)refresh()},300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastSync>300000)refresh()});
+
+/* TPY editor: real commands */
+let botId='',orig=null,cmd='';
+const code=el('edCode'), head=$q('#tpy .tpyHead b');
+head.textContent='';
+const sel=document.createElement('select'), inp=document.createElement('input');
+const css='min-width:0;width:100%;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--active);font:600 13px monospace';
+sel.style.cssText=inp.style.cssText=css;inp.placeholder='/newcommand';inp.hidden=true;inp.setAttribute('aria-label','New command name');sel.setAttribute('aria-label','Command');
+head.append(sel,inp);
+const setCode=v=>{code.value=v;code.dispatchEvent(new Event('input'))};
+const status=t=>{const b=el('edSave');b.textContent=t;if(t!=='Save changes')setTimeout(()=>b.textContent='Save changes',3000)};
+async function openCmd(name){
+  orig=null;cmd=name;inp.hidden=name!=='+';code.readOnly=true;
+  if(name==='+'){setCode('');code.readOnly=false;inp.value='';return}
+  setCode('# Loading...');
+  try{const d=await mcp('get_command_source',{bot_id:botId,command:name});if(cmd!==name)return;orig=d.code;setCode(d.code);code.readOnly=false}
+  catch(e){setCode('# '+e.message)}
+}
+async function openEditor(){
+  const user=el('dUser').textContent.trim().replace(/^@/,'');
+  const bot=live.find(b=>uname(b)===user);
+  orig=null;cmd='';sel.replaceChildren();setCode('# Loading...');code.readOnly=true;
+  if(!bot){setCode('# Bot not found. Reload the page.');return}
+  botId=String(bot.id);
+  try{
+    const list=await mcp('list_bot_commands',{bot_id:botId});
+    list.forEach(c=>sel.add(new Option(c.command,c.command)));
+    sel.add(new Option('+ New command','+'));
+    openCmd(sel.value);
+  }catch(e){setCode('# '+e.message)}
+}
+sel.onchange=()=>openCmd(sel.value);
+$q('#detail .menu button')?.addEventListener('click',openEditor);
+document.addEventListener('click',async e=>{
+  if(!e.target.closest('#edSave'))return;
+  e.stopImmediatePropagation();
+  const b=el('edSave'), isNew=cmd==='+';
+  if(code.readOnly||(!isNew&&orig===null))return;
+  let name=isNew?inp.value.trim():cmd; if(isNew&&name&&name[0]!=='/')name='/'+name;
+  if(!name)return status('Enter a command name');
+  const v=code.value;b.disabled=true;b.textContent='Saving...';
+  try{
+    await mcp(isNew?'create_command':'replace_command_source',{bot_id:botId,command:name,code:v,...(isNew?{}:{expected_code:orig})});
+    if(isNew){sel.add(new Option(name,name),sel.options.length-1);sel.value=name;cmd=name;inp.hidden=true}
+    orig=v;status('Saved');
+  }catch(x){status('Not saved');alert(x.message)}
+  b.disabled=false;
+},true);
 function gate(){
   const u8=Uint8Array.from(atob(GATE_B64),c=>c.charCodeAt(0));
   const url=URL.createObjectURL(new Blob([new TextDecoder().decode(u8)],{type:'text/html'}));
