@@ -2053,6 +2053,72 @@ const watch=new MutationObserver(()=>photos());
 ['#bots .list','.top3 ol','#dUser'].forEach(q=>$q(q)&&watch.observe($q(q),{childList:true,subtree:true,characterData:true}));
 const newPhotos=()=>{if(!document.hidden){stamp=Date.now();photos()}};
 setInterval(newPhotos,60000);document.addEventListener('visibilitychange',newPhotos);
+
+/* clock, uptime, variables, clone, admin, broadcast */
+{
+const old=el('time');
+if(old){const t=old.cloneNode(false);t.id='bcNow';old.replaceWith(t);const tick=()=>t.textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});tick();setInterval(tick,5000)}
+const curBot=()=>live.find(b=>uname(b)===el('dUser').textContent.trim().replace(/^@/,''));
+const born={}, up=document.createElement('small');up.style.cssText='display:block;font-variant-numeric:tabular-nums;color:var(--text)';
+el('dStatus').parentElement.after(up);
+const showUp=()=>{const b=curBot(),c=b&&born[b.id];if(!c){up.textContent='';return}let x=Math.max(0,Math.floor((Date.now()-(c<1e12?c*1000:c))/1000));const d=Math.floor(x/86400);up.textContent='Uptime '+d+'d '+[x/3600%24,x/60%60,x%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':')};
+const meta=async id=>{const d=await db('GET',id);born[id]=d.createdAt;return d};
+new MutationObserver(()=>{const b=curBot();showUp();if(b&&!born[b.id])meta(b.id).then(showUp).catch(()=>{})}).observe(el('dUser'),{childList:true,subtree:true,characterData:true});
+setInterval(showUp,1000);
+const mk=(tag,props)=>Object.assign(document.createElement(tag),props);
+const css='width:100%;box-sizing:border-box;margin:6px 0;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--active);font:inherit';
+const field=(ph,area)=>{const f=mk(area?'textarea':'input',{placeholder:ph});f.style.cssText=css;if(area)f.rows=4;f.setAttribute('aria-label',ph);return f};
+const button=(text,fn)=>{const b=mk('button',{type:'button',textContent:text});b.style.cssText=css+';background:var(--btn);color:var(--btnText);font-weight:600';b.onclick=async()=>{const bot=curBot(),msg=b.nextElementSibling;if(!bot)return;b.disabled=true;msg.textContent='Working...';try{msg.textContent=await fn(String(bot.id),bot)||''}catch(e){msg.textContent='Bot Creator Error: '+brand(e.message)}b.disabled=false};const m=mk('p',{});m.style.cssText='font-size:13px;color:var(--text)';return [b,m]};
+const getVars=async id=>JSON.parse((await meta(id)).vars||'{}');
+async function setVar(id,key,val){
+  const v=await getVars(id);
+  if(!Object.keys(v).length&&!confirm('This replaces any .env variables made outside BotCreator. Continue?'))throw new Error('Cancelled');
+  if(val===null)delete v[key];else v[key]=val;
+  await act('save_command',{bot_id:id,command:'.env',code:Object.entries(v).map(([k,x])=>k+' = '+JSON.stringify(x)).join('\n')||'# empty'});
+  await db('PUT',id,JSON.stringify({bot:id,vars:JSON.stringify(v)}));return v;
+}
+/* sheet for variables and clone */
+const sheet=mk('div',{hidden:true}), body=mk('div',{});
+sheet.style.cssText='position:fixed;inset:0;z-index:300;overflow:auto;background:var(--surface);color:var(--active);padding:20px 16px 90px';
+const close=mk('button',{type:'button',textContent:'\u2190 Back',onclick:()=>sheet.hidden=true});close.style.cssText='color:var(--text);padding:8px 0';
+sheet.append(close,body);document.body.append(sheet);
+function openVars(){
+  const k=field('NAME (for example WELCOME)'), v=field('Value'), list=mk('div',{});
+  const draw=vars=>list.replaceChildren(...Object.entries(vars).map(([n,x])=>{const r=mk('p',{textContent:n+' = '+JSON.stringify(x)+'  \u2715'});r.style.cssText='padding:8px 0;border-bottom:1px solid var(--line);word-break:break-all';r.onclick=async()=>{const bot=curBot();if(bot&&confirm('Delete '+n+'?'))try{draw(await setVar(String(bot.id),n,null))}catch(e){alert(brand(e.message))}};return r}));
+  body.replaceChildren(mk('h2',{textContent:'Variables'}),k,v,...button('Add variable',async id=>{const n=k.value.trim();if(!/^[A-Za-z][A-Za-z0-9_]*$/.test(n))return 'Use letters, numbers and _ only.';draw(await setVar(id,n,v.value));k.value=v.value='';return 'Saved'}),list);
+  sheet.hidden=false;const bot=curBot();if(bot)getVars(String(bot.id)).then(draw).catch(()=>{});
+}
+function openClone(){
+  const t=field('Token of the new bot (from BotFather)'), n=field('Name of the new bot');
+  body.replaceChildren(mk('h2',{textContent:'Clone bot'}),t,n,...button('Clone',async id=>{
+    if(!t.value.trim()||!n.value.trim())return 'Enter the token and name.';
+    const list=names(await act('list_commands',{bot_id:id})).filter(x=>x!=='.env'), vars=await getVars(id).catch(()=>({}));
+    const src=await Promise.all(list.map(async c=>[c,rawCode(await act('get_command',{bot_id:id,command:c}))]));
+    const d=await window.bcApi('POST',{token:t.value.trim(),name:n.value.trim()}), nid=String(d.bot.id), user=String(d.bot.username).replace(/^@/,'');
+    const failed=[];
+    for(let i=0;i<src.length;i+=5)await Promise.all(src.slice(i,i+5).map(([c,code])=>act('save_command',{bot_id:nid,command:c,code}).catch(()=>failed.push(c))));
+    if(Object.keys(vars).length){await act('save_command',{bot_id:nid,command:'.env',code:Object.entries(vars).map(([k,x])=>k+' = '+JSON.stringify(x)).join('\n')});await db('PUT',nid,JSON.stringify({bot:nid,vars:JSON.stringify(vars)})).catch(()=>{})}
+    window.bfInfo[user]=[nid,0,'-',true];window.addBot(d.bot.name,user);window.bcAdd({...d.bot,on:true,users:0,cmds:src.length});window.bcCounts();
+    t.value='';return failed.length?'Cloned, but these failed: '+failed.join(', '):'Cloned '+src.length+' commands to @'+user;
+  }));
+  sheet.hidden=false;
+}
+document.addEventListener('click',e=>{
+  const m=e.target.closest('#detail .menu button'); if(!m)return;
+  const label=m.textContent.trim(), fn=/variable/i.test(label)?openVars:/clone/i.test(label)?openClone:null;
+  if(fn){e.stopImmediatePropagation();e.preventDefault();fn()}
+},true);
+/* admin and broadcast tabs */
+const panels=document.querySelectorAll('#detail .panel');
+const swap=(panel,...nodes)=>{if(!panel)return;[...panel.children].forEach(c=>c.style.display='none');const w=mk('div',{});w.style.padding='12px 16px 90px';w.append(...nodes);panel.append(w)};
+const uid=field('Telegram user ID'), admins=mk('p',{});
+const change=add=>async id=>{const x=Number(uid.value.trim());if(!Number.isSafeInteger(x)||x<=0)return 'Enter a numeric Telegram ID.';const cur=(await getVars(id)).ADMINS||[];const next=cur.filter(a=>a!==x);if(add)next.push(x);await setVar(id,'ADMINS',next);admins.textContent='Admins: '+(next.join(', ')||'none');uid.value='';return 'Saved'};
+const hint=mk('p',{textContent:'In your code use: if int(u) in ADMINS:'});hint.style.cssText='font:12px monospace;color:var(--text)';
+swap(panels[2],uid,...button('Add admin',change(true)),...button('Remove admin',change(false)),admins,hint);
+const text=field('Message for all users of this bot',true);
+swap(panels[3],text,...button('Broadcast',async(id,bot)=>{const t=text.value.trim();if(!t)return 'Write a message first.';if(!confirm('Send this to all users of @'+uname(bot)+'?'))return '';await act('send_broadcast',{bot_id:id,text:t,confirm:'SEND TO ALL USERS'});text.value='';return 'Broadcast started'}));
+document.querySelector('#detail .tabs')?.addEventListener('click',()=>{const b=curBot();if(b)getVars(String(b.id)).then(v=>admins.textContent='Admins: '+((v.ADMINS||[]).join(', ')||'none')).catch(()=>{})});
+}
 function gate(){
   const u8=Uint8Array.from(atob(GATE_B64),c=>c.charCodeAt(0));
   const url=URL.createObjectURL(new Blob([new TextDecoder().decode(u8)],{type:'text/html'}));
