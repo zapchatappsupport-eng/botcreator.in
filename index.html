@@ -2223,5 +2223,11 @@ del.onclick=()=>{if(confirm('Delete this mini app?'))run('DELETE','Deleting...',
 nav.addEventListener('click',e=>{const t=e.target.closest('a,button,li');const on=!!t&&/mini ?apps/i.test(t.textContent);if(on&&box.hidden){box.hidden=false;box.style.bottom=nav.offsetHeight+'px';box.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],250);fill()}else if(!on)box.hidden=true},true);
 })();
 </script>
+<script>
+(()=>{const ping=async()=>{let u;try{u=JSON.parse(localStorage.getItem('bc_session'))}catch(e){}if(!u||!u.session)return;
+  try{const r=await fetch('https://botcreator-admin.jyotirmoydas020.workers.dev/seen',{method:'POST',headers:{Authorization:'Bearer '+u.session,'Content-Type':'application/json'},body:JSON.stringify({name:u.name||''})});
+  if(r.status===403)document.body.innerHTML='<p style="padding:40vh 20px;text-align:center;font:600 16px sans-serif">Your account is blocked.</p>'}catch(e){}};
+ping();setInterval(ping,60000)})();
+</script>
 </body>
 </html>
