@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>BotCreator</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>:root{color-scheme:light;--bg:#f6f4f2;--surface:#fff;--line:#ebe6e1;--active:#17120f;--text:#7b716b;--brand:#e5744a;--soft:#fbeee8;--ok:#0f8a5f;--warn:#a87800;--btn:#17120f;--btnText:#fff;--ink:#000}:root[data-theme=dark]{color-scheme:dark;--bg:#0b0a0a;--surface:#141110;--line:#ffffff17;--active:#f7f3f1;--text:#a39b97;--brand:#f08a63;--soft:#ffffff0f;--ok:#63d39a;--warn:#f2c14e;--btn:#f7f3f1;--btnText:#0b0a0a;--ink:#fff}
@@ -2059,10 +2059,18 @@ const old=el('time');
 if(old){const t=old.cloneNode(false);t.id='bcNow';old.replaceWith(t);const tick=()=>t.textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});tick();setInterval(tick,5000)}
 const curBot=()=>live.find(b=>uname(b)===el('dUser').textContent.trim().replace(/^@/,''));
 const born={}, up=document.createElement('small');up.style.cssText='display:block;font-variant-numeric:tabular-nums;color:var(--text)';
-el('dStatus').parentElement.after(up);
-const showUp=()=>{const b=curBot(),c=b&&born[b.id];if(!c){up.textContent='';return}let x=Math.max(0,Math.floor((Date.now()-(c<1e12?c*1000:c))/1000));const d=Math.floor(x/86400);up.textContent='Uptime '+d+'d '+[x/3600%24,x/60%60,x%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':')};
+const twin=(id,nid)=>{const n=document.createElement('b');n.id=nid;const o=el(id);if(o){o.style.display='none';o.after(n)}return n};
+const upB=twin('dUp','bcUp'), cmB=twin('dCmds','bcCmds');
+const lab=[...document.querySelectorAll('#detail .label')].find(x=>x.textContent.trim()==='Last active'), added=lab?.parentElement.querySelector('b');
+if(lab)lab.textContent='Added on';
+const two=n=>String(Math.floor(n)).padStart(2,'0');
+const showUp=()=>{const b=curBot(),c=b&&born[b.id];if(!c){upB.textContent='\u2026';if(added)added.textContent='\u2026';return}
+  const t=c<1e12?c*1000:c, x=Math.max(0,Math.floor((Date.now()-t)/1000)), d=Math.floor(x/86400);
+  upB.textContent=d?d+'d '+two(x/3600%24)+':'+two(x/60%60):two(x/3600)+':'+two(x/60%60)+':'+two(x%60);
+  if(added)added.textContent=new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const showCmds=async b=>{cmB.textContent=b.cmds||'\u2026';try{const n=names(await act('list_commands',{bot_id:String(b.id)})).filter(x=>x!=='.env').length;b.cmds=n;if(curBot()===b)cmB.textContent=n}catch(e){if(curBot()===b&&!b.cmds)cmB.textContent='\u2014'}};
 const meta=async id=>{const d=await db('GET',id);born[id]=d.createdAt;return d};
-new MutationObserver(()=>{const b=curBot();showUp();if(b&&!born[b.id])meta(b.id).then(showUp).catch(()=>{})}).observe(el('dUser'),{childList:true,subtree:true,characterData:true});
+new MutationObserver(()=>{const b=curBot();showUp();if(b)showCmds(b);if(b&&!born[b.id])meta(b.id).then(showUp).catch(()=>{})}).observe(el('dUser'),{childList:true,subtree:true,characterData:true});
 setInterval(showUp,1000);
 const mk=(tag,props)=>Object.assign(document.createElement(tag),props);
 const css='width:100%;box-sizing:border-box;margin:6px 0;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--active);font:inherit';
@@ -2150,19 +2158,23 @@ const dress=()=>{const d=f.contentDocument,h=d.querySelector('header'),st=d.crea
   st.textContent='#menu{background:var(--s)!important;box-shadow:none!important;border:1px solid var(--l)!important;box-sizing:border-box}header .cap{top:calc(env(safe-area-inset-top,0px) + 7px)!important;transform:scale(.8)}#menu{transform-origin:left top}#pill{transform-origin:right top}button{transition:transform .18s,background .25s}button:active{opacity:.75}main,textarea{scroll-behavior:smooth}@keyframes bcIn{from{opacity:0;translate:0 12px}}body{animation:bcIn .35s cubic-bezier(.2,.8,.2,1)}';
   d.head.appendChild(st);const mb=d.getElementById('menu'),pl=d.getElementById('pill');if(mb&&pl){const ph=pl.offsetHeight;if(ph){mb.style.height=mb.style.width=ph+'px';mb.style.minHeight='0';mb.style.top=pl.offsetTop+'px'}}
   const moved=new WeakSet();new f.contentWindow.MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1&&!moved.has(n)&&n.parentElement&&n.parentElement.closest('main')&&n.parentElement.children.length<200&&n.parentElement.parentElement.tagName!=='PRE'&&!n.parentElement.closest('.code,p,li')){moved.add(n);n.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'})}}))).observe(d.querySelector('main')||d.body,{childList:true})};
-const size=()=>{if(f)f.style.height=(innerHeight-nav.offsetHeight)+'px'};
+let base=innerHeight;
+const size=()=>{const vv=window.visualViewport, h=vv?vv.height:innerHeight; if(innerHeight>base)base=innerHeight;
+  const on=!!f&&!f.hidden, kb=on&&base-h>150; nav.style.visibility=kb?'hidden':'';
+  if(f){f.style.top=(vv?vv.offsetTop:0)+'px';f.style.height=(h-(kb?0:nav.offsetHeight))+'px'}};
+window.visualViewport&&['resize','scroll'].forEach(t=>visualViewport.addEventListener(t,size));
 const open=()=>{
   if(!f){const u8=Uint8Array.from(atob(AI_B64),x=>x.charCodeAt(0));
     try{const c=JSON.parse(localStorage.getItem('bf_cfg'));if(!c||!c.key)throw 0}catch(e){localStorage.setItem('bf_cfg',JSON.stringify({p:'nvidia',key:'server',model:'meta/llama-3.3-70b-instruct',base:''}))}
     f=document.createElement('iframe');f.id='aiFrame';f.title='BotCreator AI';f.allow='clipboard-write; microphone';
-    f.onload=()=>{theme();dress();const w=f.contentWindow, own=w.fetch.bind(w);
+    f.onload=()=>{theme();dress();['focusin','focusout'].forEach(t=>f.contentDocument.addEventListener(t,()=>[60,300,700].forEach(ms=>setTimeout(size,ms))));const w=f.contentWindow, own=w.fetch.bind(w);
       w.fetch=(u,o={})=>{const h=o.headers||{};if(String(u).startsWith('https://integrate.api.nvidia.com/v1/')&&(h.Authorization||h.authorization)==='Bearer server'){
         let t='';try{t=JSON.parse(localStorage.getItem('bc_session')).session}catch(e){}
         return own(location.origin+'/api/ai',{method:o.method||'GET',body:o.body,signal:o.signal,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}})}return own(u,o)}};f.src=URL.createObjectURL(new Blob([u8],{type:'text/html;charset=utf-8'}));document.body.appendChild(f)}
   f.hidden=false;bar.hidden=true;size();theme();
 };
 bar.onclick=open;
-nav.addEventListener('click',()=>{if(f)f.hidden=true;bar.hidden=false},true);
+nav.addEventListener('click',()=>{if(f)f.hidden=true;bar.hidden=false;nav.style.visibility=''},true);
 addEventListener('resize',size);
 new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 const editor=document.getElementById('tpy'), detail=document.getElementById('detail');
