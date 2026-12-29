@@ -2356,7 +2356,7 @@ catch(e){n.textContent='Key revoke nahi hui. Purani key abhi bhi chalu hai.'}};
 (()=>{
 const $=i=>document.getElementById(i), q=s=>document.querySelector(s);
 const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
-const I={studio:'M4 4h16v16H4zM4 9h16M10 9v11',code:'M8 7l-5 5 5 5M16 7l5 5-5 5',tpl:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',copy:'M9 9h11v11H9zM5 15H4V4h11v1',chev:'m9 6 6 6-6 6',full:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',dl:'M12 4v11M7 11l5 5 5-5M5 20h14',x:'M6 6l12 12M18 6 6 18',back:'M19 12H5M11 6l-6 6 6 6',undo:'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6',redo:'m15 7 5 5-5 5M20 12H10a6 6 0 0 0-6 6',tick:'M5 12.500l4.500 4.500L19 7.500'};
+const I={studio:'M4 4h16v16H4zM4 9h16M10 9v11',code:'M8 7l-5 5 5 5M16 7l5 5-5 5',tpl:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',copy:'M9 9h11v11H9zM5 15H4V4h11v1',chev:'m9 6 6 6-6 6',full:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',dl:'M12 4v11M7 11l5 5 5-5M5 20h14',x:'M6 6l12 12M18 6 6 18',back:'M19 12H5M11 6l-6 6 6 6',undo:'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',redo:'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',tick:'M5 12.500l4.500 4.500L19 7.500'};
 const tabs=[...document.querySelectorAll('#detail .tabs button')], [intro,manage,admin,cast]=tabs;
 const bar=q('#detail .tabs'), line=bar.querySelector('i'), detail=$('detail'), menu=q('#detail .menu');
 const panels=()=>[...document.querySelectorAll('#detail .panel')];
@@ -2370,7 +2370,7 @@ const card=(box,icon,title,text,fn)=>{const b=document.createElement('button');b
 const group=(panel,title)=>{const d=document.createElement('div');d.className='emenu';d.innerHTML='<h3>'+title+'</h3>';panel.append(d);return d};
 const old=t=>[...menu.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
 const nav=[...document.querySelectorAll('nav:not(#bcDlg nav)>button')];
-const g=group(editP,'Edit Bot');
+const g=group(editP,'Edit Bot');g.querySelector('h3').remove();
 card(g,'studio','Editing Studio','Advanced bot customization workspace.',()=>alert('Editing Studio is coming soon.'));
 card(g,'code','Edit TPY Code','Write and manage TPY code.',()=>open());
 card(g,'tpl','Templates','Ready-made bot templates.',()=>nav[3].click());
@@ -2394,7 +2394,7 @@ let base='', past=[], future=[], last='', stamp=0, own=false, full=false, on=fal
 const tool=document.createElement('div');tool.className='bcTool';
 const undo=btn('',svg(I.undo),'Undo',()=>step(past,future)), redo=btn('',svg(I.redo),'Redo',()=>step(future,past));
 const save=btn('','Save Changes','Save changes',()=>doSave()); save.id='bcSave';
-tool.append(btn('',svg(I.tpl)+'Templates','Templates',null),undo,redo,save);box.append(tool);
+const pair=document.createElement('div');pair.className='bcPair';pair.append(undo,redo);tool.append(btn('bcTpl',svg(I.tpl)+'Templates','Templates',null),pair,save);box.append(tool);
 const state=()=>{undo.disabled=!past.length;redo.disabled=!future.length};
 const put=v=>{own=true;code.value=v;last=v;code.dispatchEvent(new Event('input'));own=false;state()};
 const step=(from,to)=>{if(!from.length)return;to.push(code.value);stamp=0;put(from.pop())};
@@ -2403,16 +2403,16 @@ code.addEventListener('input',e=>{if(own)return;
  else{if(Date.now()-stamp>500)past.push(last);stamp=Date.now();future=[];last=code.value;if(past.length>100)past.shift()}
  state()});
 const dirty=()=>on&&!code.readOnly&&code.value!==base;
-const place=()=>{if(!on)return;box.style.top=full?q('header').offsetHeight+'px':'';box.style.bottom=full?'0px':''};
-const setFull=v=>{full=v;box.classList.toggle('full',v);$('edBack').innerHTML=svg(v?I.x:I.back);
+const place=()=>{if(!on)return;box.style.top=full?q('header').offsetHeight+'px':'';box.style.bottom=full?'0px':'';box.style.setProperty('--nav',q('nav').offsetHeight+'px')};
+const setFull=v=>{full=v;box.classList.toggle('full',v);document.body.classList.toggle('bcfull',v);$('edBack').innerHTML=svg(v?I.x:I.back);
  const y=code.scrollTop,x=code.scrollLeft,to=v?document.body:editP;if(box.parentNode!==to)to.append(box);place();code.scrollTop=y;code.scrollLeft=x;code.dispatchEvent(new Event('scroll'))};
 function open(){
  if(on){box.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  (tpyBtn||menu.querySelector('button')).click();
- on=true;box.classList.add('bcx');box.hidden=false;setFull(false);box.scrollIntoView({behavior:'smooth',block:'nearest'});
+ on=true;g.style.display='none';box.classList.add('bcx');box.hidden=false;setFull(false);box.scrollIntoView({behavior:'smooth',block:'nearest'});
  history.pushState({...history.state,ed:1},'');
 }
-function close(){setFull(false);on=false;box.classList.remove('bcx');box.style.top=box.style.bottom='';box.hidden=true;menu.hidden=false;home.insertBefore(box,mark)}
+function close(){setFull(false);on=false;g.style.display='';box.classList.remove('bcx');box.style.top=box.style.bottom='';box.hidden=true;menu.hidden=false;home.insertBefore(box,mark)}
 addEventListener('resize',place);
 /* leaving the Edit tab (tabs, Your bots, Clone Bot) closes the inline editor */
 [...tabs,mini,q('#detail .back'),g.lastElementChild].forEach(b=>b&&b.addEventListener('click',e=>{if(!on)return;if(dirty()){e.stopImmediatePropagation();ask(()=>b.click())}else close()},true));
@@ -2468,5 +2468,15 @@ const icons={'Editing Studio':solid,'Templates':solid,'Edit TPY Code':'M7 7.5 2.
 document.querySelectorAll('.emenu button').forEach(b=>{const n=b.querySelector('b').textContent,d=icons[n];if(!d)return;const s=b.querySelector('svg');s.setAttribute('class',d===solid?'eic solid':'eic');s.querySelector('path').setAttribute('d',d)});
 })();
 </script>
+<style>
+body.bcfull>nav,body.bcfull nav:not(#bcDlg nav){display:none!important}
+.bcPair{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.bcPair .bcb{width:44px;height:40px;padding:0;border:0;border-radius:0}
+.bcPair .bcb+.bcb{border-left:1px solid var(--line)}
+#tpy.bcx .bcTool #bcSave{flex:none;height:42px}
+#tpy.bcx:not(.full){margin-bottom:96px}
+#tpy.bcx:not(.full) .bcTool{display:flex;position:fixed;left:16px;right:16px;bottom:calc(var(--nav,64px) + 10px);z-index:260;padding:8px;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #0006}
+#tpy.bcx:not(.full) .bcTpl{display:none}
+</style>
 </body>
 </html>
