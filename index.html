@@ -493,7 +493,7 @@ html,body{touch-action:pan-x pan-y}
 <main class="dash">
   <div>
     <h2>Dashboard</h2>
-    <p><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Last updated <time id="time">6:00pm</time></span></p>
+    <p><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Last updated <time id="time">--:--</time></span></p>
   </div>
   <button class="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5M20 3.5v5h-5"/></svg></button>
   <button class="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add New Bot</button>
@@ -509,16 +509,16 @@ html,body{touch-action:pan-x pan-y}
       <button data-r="24" aria-pressed="true">24h</button>
     </div>
   </div>
-  <div class="count" id="count">412</div>
+  <div class="count" id="count">0</div>
   <div class="note" id="note">In the last 24 hours</div>
   <svg id="chart" viewBox="0 0 320 140" style="width:100%;height:auto;stroke:none" role="img" aria-label="Active users chart"><line class="grid" x1="26" x2="320" y1="118" y2="118"/><text x="0" y="121">0</text><line class="grid" x1="26" x2="320" y1="64" y2="64"/><text x="0" y="67">40</text><line class="grid" x1="26" x2="320" y1="10" y2="10"/><text x="0" y="13">80</text><rect class="bar" x="32.35333333333333" y="91" width="13.626666666666667" height="27"/><rect class="hit" x="27" y="0" width="24.333333333333332" height="120" data-t="22h ago: 20 users"/><rect class="bar" x="56.68666666666666" y="99.1" width="13.626666666666667" height="18.9"/><rect class="hit" x="51.33333333333333" y="0" width="24.333333333333332" height="120" data-t="20h ago: 14 users"/><rect class="bar" x="81.02" y="105.85" width="13.626666666666667" height="12.15"/><text x="87.83333333333333" y="134" text-anchor="middle">-18h</text><rect class="hit" x="75.66666666666666" y="0" width="24.333333333333332" height="120" data-t="18h ago: 9 users"/><rect class="bar" x="105.35333333333334" y="101.8" width="13.626666666666667" height="16.2"/><rect class="hit" x="100" y="0" width="24.333333333333332" height="120" data-t="16h ago: 12 users"/><rect class="bar" x="129.68666666666667" y="82.9" width="13.626666666666667" height="35.1"/><rect class="hit" x="124.33333333333333" y="0" width="24.333333333333332" height="120" data-t="14h ago: 26 users"/><rect class="bar" x="154.01999999999998" y="62.650000000000006" width="13.626666666666667" height="55.349999999999994"/><text x="160.83333333333331" y="134" text-anchor="middle">-12h</text><rect class="hit" x="148.66666666666666" y="0" width="24.333333333333332" height="120" data-t="12h ago: 41 users"/><rect class="bar" x="178.35333333333332" y="47.8" width="13.626666666666667" height="70.2"/><rect class="hit" x="173" y="0" width="24.333333333333332" height="120" data-t="10h ago: 52 users"/><rect class="bar" x="202.68666666666664" y="54.55" width="13.626666666666667" height="63.45"/><rect class="hit" x="197.33333333333331" y="0" width="24.333333333333332" height="120" data-t="8h ago: 47 users"/><rect class="bar" x="227.01999999999998" y="43.75" width="13.626666666666667" height="74.25"/><text x="233.83333333333331" y="134" text-anchor="middle">-6h</text><rect class="hit" x="221.66666666666666" y="0" width="24.333333333333332" height="120" data-t="6h ago: 55 users"/><rect class="bar" x="251.35333333333332" y="39.7" width="13.626666666666667" height="78.3"/><rect class="hit" x="246" y="0" width="24.333333333333332" height="120" data-t="4h ago: 58 users"/><rect class="bar" x="275.68666666666667" y="24.849999999999994" width="13.626666666666667" height="93.15"/><rect class="hit" x="270.3333333333333" y="0" width="24.333333333333332" height="120" data-t="2h ago: 69 users"/><rect class="bar" x="300.02" y="10" width="13.626666666666667" height="108"/><text x="306.8333333333333" y="134" text-anchor="middle">Now</text><rect class="hit" x="294.66666666666663" y="0" width="24.333333333333332" height="120" data-t="Now: 80 users"/></svg>
 </section>
 
 <section class="stats">
-  <div><h3>Commands run</h3><p>1,284<small>24h</small></p></div>
-  <div><h3>Running bots</h3><p>24<small>of 58</small></p></div>
-  <div><h3>Cloned bots</h3><p>12</p></div>
-  <div><h3>Mini Apps</h3><p>7</p></div>
+  <div><h3>Commands run</h3><p>0<small>24h</small></p></div>
+  <div><h3>Running bots</h3><p>00</p></div>
+  <div><h3>Cloned bots</h3><p>0</p></div>
+  <div><h3>Mini Apps</h3><p>0</p></div>
 </section>
 
 <section class="card top3">
@@ -704,38 +704,34 @@ html,body{touch-action:pan-x pan-y}
 <div class="chips"><button aria-pressed="true">All</button><button aria-pressed="false">Store</button><button aria-pressed="false">Earn</button><button aria-pressed="false">Games</button><button aria-pressed="false">Tools</button></div><div class="tgrid"><article data-c="Store"><div class="art a-shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8ZM9 10V6.5a3 3 0 0 1 6 0V10"/></svg></div><h3>Mini Shop</h3><p>Products, cart and orders</p><button data-n="Mini Shop">Select</button></article><article data-c="Games"><div class="art a-quiz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM10 9a2 2 0 1 1 2.5 1.9V12M12.5 14h0"/></svg></div><h3>Quiz Play</h3><p>Questions, scores and leaderboard</p><button data-n="Quiz Play">Select</button></article><article data-c="Earn"><div class="art a-wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h15v12H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h11v3M15 13.5h4"/></svg></div><h3>Wallet</h3><p>Balance and history</p><button data-n="Wallet">Select</button></article><article data-c="Earn"><div class="art a-refer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 2 5 5 8 7M12 7c3-5 7-2 4 0"/></svg></div><h3>Refer & Earn</h3><p>Invite link and rewards</p><button data-n="Refer & Earn">Select</button></article><article data-c="Store"><div class="art a-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4"/></svg></div><h3>Booking</h3><p>Pick a date and book a slot</p><button data-n="Booking">Select</button></article><article data-c="Tools"><div class="art a-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v10H3zM12 12v5M9.5 14.500 12 17l2.500-2.500"/></svg></div><h3>File Store</h3><p>Upload and share files</p><button data-n="File Store">Select</button></article></div></div>
 
 <div id="profile" hidden>
-  <div class="pf-head">
-    <span class="pf-logo" aria-hidden="true">JB</span>
-    <h2 class="pf-name">Jyo Bharat</h2>
-    <p class="pf-mail">yourname@gmail.com</p>
-  </div>
-
-  <div class="pf-group">
-    <div class="pf-sec">
-      <h3>API</h3>
-      <div class="pf-key"><code id="key">bf_live_••••••••••••••••</code><button id="keyCopy" class="pf-btn" hidden>Copy</button></div>
-      <p class="pf-note" id="keyNote">Your key is hidden. Regenerate to create a new one and view it once.</p>
-      <button id="revoke" class="pf-regen">Regenerate</button>
-    </div>
-  </div>
-
-  <div class="pf-group">
-    <div class="pf-sec">
-      <h3>MCP</h3>
-      <p class="pf-note">Connect with any AI like ChatGPT, Claude, Gemini</p>
-      <div class="pf-key"><code>https://www.botcreator.in/mcp</code><button class="pf-btn" data-copy="https://www.botcreator.in/mcp">Copy</button></div>
-    </div>
-  </div>
-
-  <div class="pf-group">
-    <button class="pf-row pf-danger" id="logout">Log out</button>
-    <label class="pf-row"><span>Dark mode</span><input type="checkbox" id="dark" class="pf-switch" aria-label="Dark mode"></label>
-    <label class="pf-row"><span>Language</span>
-      <select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
-    </label>
-    <a class="pf-row" href="#support"><span>Support</span><i>›</i></a>
-    <a class="pf-row" href="#privacy"><span>Privacy policy</span><i>›</i></a>
-  </div>
+<div class="pf-group pf-card">
+<button type="button" id="pfEdit" aria-label="Edit name"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.800 2.800 0 0 0-4-4L4 16v4ZM13.500 6.500l4 4"/></svg></button>
+<label class="pf-ava" aria-label="Change photo"><span id="pfImg"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg></span><i><svg class="ic" viewBox="0 0 24 24"><path d="M4 8.500a2 2 0 0 1 2-2h1.500L9 4.500h6l1.500 2H18a2 2 0 0 1 2 2V17a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 17Z"/><circle cx="12" cy="13" r="3.500"/></svg></i><input type="file" id="pfFile" accept="image/*" hidden></label>
+<span class="pf-logo" hidden></span>
+<h2 class="pf-name"></h2><p class="pf-mail"></p>
+<form id="pfForm" hidden><input id="pfInput" maxlength="30" aria-label="Name"><button class="pf-btn">Save</button></form>
+</div>
+<div class="pf-group pf-nums"><div><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="7.500" width="16" height="12" rx="5"/><path d="M12 7.500V4.500M9.500 4h5M9 12.500v1.500M15 12.500v1.500M2 12.500v2M22 12.500v2"/></svg><b id="nBots">0</b><span>Bots</span></div><div><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="2.500" width="12" height="19" rx="3.500"/><path d="M10.500 18.500h3M9.500 8h5M9.500 12h5"/></svg><b id="nApps">0</b><span>Mini Apps</span></div><div><svg class="ic" viewBox="0 0 24 24"><circle cx="9.500" cy="8" r="3.500"/><path d="M3 20c.6-3.600 3.200-5.400 6.500-5.400s5.900 1.800 6.500 5.400M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.900c1.500.9 2.300 2.600 2.600 5.100"/></svg><b id="nUsers">0</b><span>Users</span></div></div>
+<div class="pf-group pf-sec">
+<h3>API key</h3>
+<div class="pf-key"><code id="key">••••••••••••••••</code><button id="revoke" class="pf-btn">Show key</button><button id="keyCopy" class="pf-btn">Copy</button></div>
+<p class="pf-note" id="keyNote"></p>
+<button type="button" id="rvAsk" class="pf-rv">Revoke key</button>
+<div id="rvBox" hidden><p class="pf-note">Purani key band ho jayegi aur usse jude tools disconnect ho jayenge.</p><button type="button" class="pf-btn" id="rvNo">Cancel</button><button type="button" class="pf-btn" id="rvYes">Revoke now</button></div>
+</div>
+<div class="pf-group pf-sec">
+<h3>MCP connect</h3><p class="pf-note">Connect with any AI like ChatGPT, Claude, Gemini</p>
+<div class="pf-key"><code>https://www.botcreator.in/mcp</code><button class="pf-btn" data-copy="https://www.botcreator.in/mcp">Copy</button></div>
+</div>
+<div class="pf-group">
+<label class="pf-row" ><em><svg class="ic" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></em><span>Dark mode</span><input type="checkbox" id="dark" class="pf-switch" aria-label="Dark mode"></label>
+<label class="pf-row" ><em><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></em><span>Language</span><select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select></label>
+<label class="pf-row" ><em><svg class="ic" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15ZM10 21h4"/></svg></em><span>Notifications</span><input type="checkbox" class="pf-switch" aria-label="Notifications"></label>
+<button class="pf-row" type="button" id="pfSecu"><em><svg class="ic" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.500 3 8 7 10 4-2 7-5.500 7-10V6ZM9 12l2 2 4-4"/></svg></em><span>Security</span><i>›</i></button>
+<a class="pf-row" href="#support"><em><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 17h.01"/></svg></em><span>Support</span><i>›</i></a>
+<a class="pf-row" href="#privacy"><em><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6ZM14 3v5h5M9 13h7M9 17h5"/></svg></em><span>Privacy policy</span><i>›</i></a>
+</div>
+<div class="pf-group"><button class="pf-row pf-danger" id="logout">Log out</button></div>
 </div>
 <dialog id="newBot" class="nb" aria-labelledby="nbT">
   <div class="nbHead"><h3 id="nbT">Create a new bot</h3><button class="nbX" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -807,7 +803,7 @@ html,body{touch-action:pan-x pan-y}
   refresh.addEventListener('click', () => {
     refresh.classList.add('spin');
     document.getElementById('time').textContent = new Date()
-      .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+      .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
   });
   refresh.addEventListener('animationend', () => refresh.classList.remove('spin'));
 </script>
@@ -818,14 +814,14 @@ html,body{touch-action:pan-x pan-y}
 
   // sample data: replace with real numbers
   const data = {
-    6:  { total: 128, step: 1, v: [18, 24, 31, 27, 38, 42] },
-    12: { total: 246, step: 1, v: [12, 15, 22, 28, 25, 30, 18, 24, 31, 27, 38, 42] },
-    24: { total: 412, step: 2, v: [20, 14, 9, 12, 26, 41, 52, 47, 55, 58, 69, 80] }
+    6:  { total: 0, step: 1, v: [0,0,0,0,0,0] },
+    12: { total: 0, step: 1, v: [0,0,0,0,0,0,0,0,0,0,0,0] },
+    24: { total: 0, step: 2, v: [0,0,0,0,0,0,0,0,0,0,0,0] }
   };
   const chart = document.getElementById('chart'), note = document.getElementById('note');
   function draw(r) {
     const { total, step, v } = data[r];
-    const max = Math.ceil(Math.max(...v) / 20) * 20, w = 292 / v.length;
+    const max = Math.ceil(Math.max(...v) / 20) * 20 || 20, w = 292 / v.length;
     let out = '';
     [0, max / 2, max].forEach(n => {
       const y = 118 - n / max * 108;
@@ -1801,11 +1797,11 @@ const ck=()=>{let u={};try{u=JSON.parse(localStorage.getItem('bc_session'))||{}}
 const cache=()=>{try{localStorage.setItem(ck(),JSON.stringify(live))}catch(e){}};
 function paint(){
   const list=$q('#bots .list');list.textContent='';
-  [...live].reverse().forEach(b=>{window.bfInfo[uname(b)]=[b.id,0,'-',b.on];window.addBot(b.name,uname(b));list.firstElementChild.querySelector('.users').textContent=b.users??'\u2026'});
+  [...live].reverse().forEach(b=>{window.bfInfo[uname(b)]=[b.id,0,'-',b.on];window.addBot(b.name,uname(b));list.firstElementChild.querySelector('.users').textContent=b.users??0});
   window.bcCounts();homeSetup();mostActive();
   const has=live.every(b=>b.users!=null);
-  el('bcCount').textContent=has?live.reduce((n,b)=>n+b.users,0):'\u2026';
-  card('Commands',has?live.reduce((n,b)=>n+(b.cmds||0),0):'\u2026');card('Running bots',live.filter(b=>b.on).length);card('Mini Apps',live.filter(b=>b.app).length);
+  el('bcCount').textContent=live.reduce((n,b)=>n+(b.users||0),0);
+  card('Commands',live.reduce((n,b)=>n+(b.cmds||0),0));card('Cloned bots',live.filter(b=>b.clonedFrom).length);card('Running bots',live.filter(b=>b.on).length);card('Mini Apps',live.filter(b=>b.app).length);
 }
 window.bcReload=()=>refresh();
 window.bcAdd=b=>{live.push(b);cache()};
@@ -1813,7 +1809,7 @@ async function load(){
   profile();
   let had=false;try{const c=JSON.parse(localStorage.getItem(ck()));if(c){live=c;had=true}}catch(e){}
   $q('.info .row')?.closest('ul')?.replaceChildren();
-  homeSetup();['Cloned bots','Commands run','Running bots','Mini Apps'].forEach(t=>card(t,'\u2026'));
+  homeSetup();['Cloned bots','Commands run','Running bots','Mini Apps'].forEach(t=>card(t,'0'));
   if(had)paint();else{$q('#bots .list').textContent='';window.bcCounts();note('Loading your bots...')}
   document.documentElement.classList.remove('booting');
   getKey().then(k=>apiKey=k).catch(()=>{});
@@ -1843,12 +1839,12 @@ function mostActive(){
     const li=document.createElement('li');
     li.innerHTML='<span class="rank"></span><span class="pfp"></span><div class="info"><div class="row"><b></b><span></span></div><div class="fill"><i></i></div></div>';
     li.querySelector('.rank').textContent=i+1;li.querySelector('.pfp').textContent=b.name.charAt(0).toUpperCase();
-    li.querySelector('b').textContent='@'+uname(b);li.querySelector('.row span').textContent=(b.users??'\u2014')+' users';
+    li.querySelector('b').textContent='@'+uname(b);li.querySelector('.row span').textContent=(b.users??0)+' users';
     li.querySelector('i').style.width=((b.users||0)/max*100)+'%';return li;
   }));
 }
 function homeSetup(){
-  let c=el('bcCount'); if(!c){const o=el('count');if(!o)return;c=o.cloneNode(false);c.id='bcCount';c.textContent='\u2026';o.replaceWith(c)}
+  let c=el('bcCount'); if(!c){const o=el('count');if(!o)return;c=o.cloneNode(false);c.id='bcCount';c.textContent='0';o.replaceWith(c)}
   rename('Active users','Total users');rename('Commands run','Commands');
   rename('In the last 24 hours','Across all your bots');
   let n=c.nextElementSibling?.nextElementSibling;while(n){n.style.display='none';n=n.nextElementSibling}
@@ -1868,7 +1864,7 @@ async function refresh(){
       document.querySelectorAll('#bots .list li').forEach(li=>{if(li.querySelector('small')?.textContent==='@'+uname(b)){const u=li.querySelector('.users');if(u)u.textContent=b.users}});
     });
     el('bcCount').textContent=users;card('Commands',cmds);mostActive();live.forEach(b=>{const x=by.get(String(b.id));if(x)b.cmds=Number(x.command_count)||0});cache();
-    lastSync=Date.now();const t=el('time');if(t)t.textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    lastSync=Date.now();const t=el('time');if(t)t.textContent=new Date().toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true});
     note('');misses=0;
   }catch(e){if(++misses<3)setTimeout(refresh,4000*misses)}
 }
@@ -2058,7 +2054,7 @@ setInterval(newPhotos,60000);document.addEventListener('visibilitychange',newPho
 /* clock, uptime, variables, clone, admin, broadcast */
 {
 const old=el('time');
-if(old){const t=old.cloneNode(false);t.id='bcNow';old.replaceWith(t);const tick=()=>t.textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});tick();setInterval(tick,5000)}
+if(old){const t=old.cloneNode(false);t.id='bcNow';old.replaceWith(t);const tick=()=>t.textContent=new Date().toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true});tick();setInterval(tick,5000)}
 const curBot=()=>live.find(b=>uname(b)===el('dUser').textContent.trim().replace(/^@/,''));
 const born={}, up=document.createElement('small');up.style.cssText='display:block;font-variant-numeric:tabular-nums;color:var(--text)';
 const twin=(id,nid)=>{const n=document.createElement('b');n.id=nid;const o=el(id);if(o){o.style.display='none';o.after(n)}return n};
@@ -2281,6 +2277,49 @@ nav.addEventListener('click',e=>{const t=e.target.closest('a,button,li');const o
   try{const r=await fetch('https://botcreator-admin.jyotirmoydas020.workers.dev/seen',{method:'POST',headers:{Authorization:'Bearer '+u.session,'Content-Type':'application/json'},body:JSON.stringify({name:u.name||''})});
   if(r.status===403)document.body.innerHTML='<p style="padding:40vh 20px;text-align:center;font:600 16px sans-serif">Your account is blocked.</p>'}catch(e){}};
 ping();setInterval(ping,60000)})();
+</script>
+<style>
+body::before,body::after{display:none!important}
+.card,.card:not(.top3),.stats div{box-shadow:0 1px 3px #0000000f!important}
+.card{margin:12px 16px 0!important}.stats{gap:12px!important;margin:12px 16px 0!important}.top3{margin-bottom:140px!important}
+#profile .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#profile .pf-group{margin-bottom:12px}
+.pf-card{position:relative;text-align:center;padding:22px 16px 18px}
+#pfEdit{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--active)}
+.pf-ava{position:relative;display:inline-block;width:84px;height:84px;cursor:pointer}
+#pfImg{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:var(--soft);color:var(--brand)}
+#profile #pfImg .ic{width:40px;height:40px}#pfImg img{width:100%;height:100%;object-fit:cover}
+.pf-ava i{position:absolute;right:-4px;bottom:-2px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:#fff;border:3px solid var(--surface)}
+#profile .pf-ava i .ic{width:15px;height:15px}
+#pfForm{display:flex;gap:8px;margin-top:10px}#pfForm[hidden],#rvBox[hidden]{display:none}
+#pfInput{flex:1;min-width:0;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--active)}
+.pf-nums{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.pf-nums div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 4px;color:var(--brand)}
+.pf-nums div+div{border-left:1px solid var(--line)}.pf-nums b{font-size:21px;color:var(--active)}.pf-nums span{font-size:12px;color:var(--text)}
+.pf-rv{margin-top:10px;color:#d9344a;font-size:13px;font-weight:600}
+#rvBox .pf-btn{margin:8px 8px 0 0}#rvYes{background:#d9344a!important;color:#fff!important}
+#profile .pf-row em{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--soft);color:var(--brand);flex:none}
+#profile .pf-row>span{flex:1}#profile .pf-row{min-height:54px;justify-content:flex-start}#profile .pf-danger{justify-content:center}
+#profile{padding-bottom:90px}
+</style>
+<script>
+(()=>{const g=i=>document.getElementById(i);
+const k=p=>{let u={};try{u=JSON.parse(localStorage.getItem('bc_session'))||{}}catch(e){}return p+':'+(u.email||'')};
+const read=p=>{try{return localStorage.getItem(k(p))}catch(e){return null}},save=(p,v)=>{try{localStorage.setItem(k(p),v)}catch(e){}};
+const nm=document.querySelector('.pf-name');
+const show=()=>{const n=read('bc_name');if(n&&nm.textContent!==n)nm.textContent=n;const src=read('bc_photo');if(src&&!g('pfImg').querySelector('img')){const i=new Image();i.src=src;i.alt='';g('pfImg').replaceChildren(i)}
+g('nBots').textContent=live.length;g('nApps').textContent=live.filter(b=>b.app).length;g('nUsers').textContent=live.reduce((t,b)=>t+(b.users||0),0)};
+setInterval(show,500);
+g('pfEdit').onclick=()=>{g('pfForm').hidden=!g('pfForm').hidden;g('pfInput').value=nm.textContent};
+g('pfForm').onsubmit=e=>{e.preventDefault();const v=g('pfInput').value.trim();if(v){save('bc_name',v);show()}g('pfForm').hidden=true};
+g('pfFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),m=Math.min(i.width,i.height);c.width=c.height=256;c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,256,256);save('bc_photo',c.toDataURL('image/jpeg',.85));g('pfImg').replaceChildren();show();URL.revokeObjectURL(i.src)};i.src=URL.createObjectURL(f)};
+g('pfSecu').onclick=()=>{g('pfSecu').querySelector('i').textContent='Coming soon'};
+g('rvAsk').onclick=()=>g('rvBox').hidden=false;g('rvNo').onclick=()=>g('rvBox').hidden=true;
+g('rvYes').onclick=async()=>{g('rvBox').hidden=true;const n=g('keyNote');n.textContent='Revoking...';
+try{const old=await getKey();const r=await fetch('/api/mcp-key',{method:'POST',headers:{Authorization:'Bearer '+session(),'Content-Type':'application/json'},body:JSON.stringify({action:'revoke'})});
+if(!r.ok)throw 0;const now=await getKey();if(now===old)throw 0;apiKey=now;g('key').textContent='••••••••••••••••';n.textContent='Purani key revoke ho gayi. Nayi key ban gayi.'}
+catch(e){n.textContent='Key revoke nahi hui. Purani key abhi bhi chalu hai.'}};
+})();
 </script>
 </body>
 </html>
