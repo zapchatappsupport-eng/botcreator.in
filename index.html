@@ -2478,5 +2478,27 @@ body.bcfull>nav,body.bcfull nav:not(#bcDlg nav){display:none!important}
 #tpy.bcx:not(.full) .bcTool{display:flex;position:fixed;left:16px;right:16px;bottom:calc(var(--nav,64px) + 10px);z-index:260;padding:8px;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #0006}
 #tpy.bcx:not(.full) .bcTpl{display:none}
 </style>
+<style>
+#detail .menu{box-shadow:none;border-radius:20px;border:1px solid var(--line)}
+.whoBox{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:20px}
+.whoBox .who{margin:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-width:0}
+.whoBox .who>div{min-width:0;overflow-wrap:anywhere}
+#detail .tabs{justify-content:flex-start;column-gap:14px;margin-top:18px;overscroll-behavior-x:contain}
+#detail .tabs button{padding:14px 10px;font-size:16px;font-weight:600;white-space:nowrap}
+.ib,#tpy.bcx #edBack{background:none;box-shadow:none;border:1px solid var(--line);border-radius:9px;backdrop-filter:none;-webkit-backdrop-filter:none}
+#detail .menu button{gap:14px;padding:18px 16px;font-size:15px}
+#detail .menu button>svg:first-child{width:24px;height:24px;padding:0;background:none;border-radius:0;color:var(--active);stroke-width:2}
+</style>
+<script>
+(()=>{
+const who=document.querySelector('#detail .who'),box=document.createElement('div');
+box.className='whoBox';who.before(box);box.append(who);
+const icons={'Add Variables':'M3 6h9M16 6h5M16 3.5v5M3 12h3M10 12h11M10 9.5v5M3 18h11M18 18h3M18 15.5v5',
+'Admins':'M12 2.8 4.5 6v5.500c0 4.800 3.200 8 7.5 9.700 4.300-1.700 7.500-4.900 7.500-9.700V6zM8.500 11.800l2.500 2.500 4.500-4.8'};
+document.querySelectorAll('#detail .menu button').forEach(b=>{const d=icons[b.textContent.trim()];if(d)b.querySelector('svg').innerHTML='<path d="'+d+'"/>'});
+const bar=document.querySelector('#detail .tabs');
+bar.addEventListener('click',e=>{const t=e.target.closest('button');if(t)bar.scrollTo({left:t.offsetLeft-(bar.clientWidth-t.offsetWidth)/2,behavior:'smooth'})});
+})();
+</script>
 </body>
 </html>
