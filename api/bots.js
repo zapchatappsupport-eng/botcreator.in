@@ -221,11 +221,9 @@ module.exports = async function handler(req, res) {
     const apiKey = process.env.TBC_API_KEY;
     if (!apiKey) return send(res, 500, { error: 'TBC connection is not configured.' });
     const mcp = createMcpClient(apiKey);
-    await mcp.initialize();
-
-    const toolList = await mcp.listTools();
-    const available = toolList && Array.isArray(toolList.tools) ? toolList.tools.map(tool => tool.name) : [];
-    if (!available.includes('create_bot')) return send(res, 502, { error: 'TBC bot registration is unavailable.' });
+    // Connect to TBC while Telegram checks the token.
+    const ready = mcp.initialize();
+    ready.catch(() => {});
 
     const telegramResponse = await fetch('https://api.telegram.org/bot' + token + '/getMe');
     let telegramData;
@@ -234,6 +232,7 @@ module.exports = async function handler(req, res) {
         !telegramData.result || !telegramData.result.is_bot || !telegramData.result.id) {
       return send(res, 422, { error: 'Telegram rejected this bot token. Check the token from BotFather.' });
     }
+    await ready;
 
     const telegramBotId = String(telegramData.result.id);
     const telegramUsername = String(telegramData.result.username || '').replace(/^@/, '').toLowerCase();
@@ -249,7 +248,7 @@ module.exports = async function handler(req, res) {
     // never be reported as successfully registered or written to ownership.
     let confirmedBot = null;
     let inventoryError = false;
-    for (let attempt = 0; attempt < 4 && !confirmedBot; attempt++) {
+    for (let attempt = 0; attempt < 7 && !confirmedBot; attempt++) {
       try {
         const inventory = await mcp.callTool('list_bots', {});
         const matches = extractBots(inventory).filter(bot =>
@@ -266,7 +265,7 @@ module.exports = async function handler(req, res) {
       } catch (_) {
         inventoryError = true;
       }
-      if (!confirmedBot && attempt < 3) await new Promise(resolve => setTimeout(resolve, 1000));
+      if (!confirmedBot && attempt < 6) await new Promise(resolve => setTimeout(resolve, 500));
     }
     const botid = confirmedBot ? getBotId(confirmedBot) : '';
     if (!/^\d{3,}$/.test(botid)) {
