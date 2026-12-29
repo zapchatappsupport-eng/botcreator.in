@@ -2008,7 +2008,7 @@ function parse(text){
   return out.map(([n,c])=>[n,tidy(c)]);
 }
 async function saveAll(){
-  const id=botId, b=el('edSave'); if(!all||code.readOnly)return;
+  const id=botId, b=el('edSave'); if(!all||code.readOnly)return false;
   let parts;
   try{parts=parse(tidy(code.value))}catch(e){return alert('Bot Creator Error: '+e.message)}
   if(!tidy(code.value))return status('Write something first');
@@ -2025,10 +2025,11 @@ async function saveAll(){
       }else await act('save_command',{bot_id:id,command:n,code:body});
       all[n]=body;box(id).src[n]=body;
     }
-    box(id).list=null;status('Saved');store(id,all);
+    box(id).list=null;status('Saved');store(id,all);b.disabled=false;return true;
   }catch(x){store(id,all);status('Not saved');alert('Bot Creator Error'+(now?' in '+now:'')+': '+brand(x.message))}
   b.disabled=false;
 }
+window.bcSaveAll=saveAll;
 /* live bot profile photos from Telegram */
 let stamp=Date.now();
 function photo(box,user){
@@ -2319,6 +2320,123 @@ g('rvYes').onclick=async()=>{g('rvBox').hidden=true;const n=g('keyNote');n.textC
 try{const old=await getKey();const r=await fetch('/api/mcp-key',{method:'POST',headers:{Authorization:'Bearer '+session(),'Content-Type':'application/json'},body:JSON.stringify({action:'revoke'})});
 if(!r.ok)throw 0;const now=await getKey();if(now===old)throw 0;apiKey=now;g('key').textContent='••••••••••••••••';n.textContent='Purani key revoke ho gayi. Nayi key ban gayi.'}
 catch(e){n.textContent='Key revoke nahi hui. Purani key abhi bhi chalu hai.'}};
+})();
+</script>
+
+<style>
+#detail .tabs{grid-template-columns:repeat(5,1fr)}#detail .tabs button{font-size:12.5px;white-space:nowrap}#detail .tabs i{width:20%}
+.emenu{display:grid;gap:12px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:20px}
+.emenu h3{margin:2px 4px;font-size:20px}
+.emenu button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--active);text-align:left}
+.emenu b{font-size:15px}.emenu small{grid-column:1/-1;font-size:13px;color:var(--text)}
+.emenu svg,.bcb svg,#bcDlg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.emenu svg:first-child{color:var(--brand)}
+#tpy.bcx{position:fixed!important;left:10px;right:10px;margin:0;height:auto!important;z-index:250}
+#tpy.bcx.full{left:0;right:0;bottom:0!important;border:0;border-radius:0;z-index:290}
+#tpy.bcx .tpyBody{background:#0f1117}#tpy.bcx #edHl{color:#e6e9ef}#tpy.bcx #edCode{caret-color:#fff}
+#tpy.bcx #edCode::placeholder{color:#7d8590}#tpy.bcx #edNums{color:#6b7280;border-color:#ffffff1a}#tpy.bcx .c-com{color:#8b949e}
+#tpy.bcx #edSave,#tpy:not(.bcx) .bcb,#tpy:not(.bcx) .bcTool{display:none}
+#tpy.bcx:not(.full) .bcDl,#tpy.bcx:not(.full) .bcTool,#tpy.bcx.full .bcEx{display:none}
+.bcb{display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:9px;font-size:12px;font-weight:600;color:var(--active)}
+.bcEx svg{width:24px;height:24px}#tpy.bcx #edCopy{min-height:38px}#edCopy.ok svg{stroke:#22a55a}
+.bcTool{display:flex;gap:8px;align-items:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--surface)}
+.bcb:disabled{opacity:.4}
+#bcSave{margin-left:auto;width:128px;height:40px;border:0;background:var(--btn);color:var(--btnText);white-space:nowrap}
+#bcSave[aria-busy=true]{opacity:1;font-size:11px}
+#bcSave i{width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:bcSpin .7s linear infinite}
+#bcDlg{position:fixed;inset:0;z-index:600;display:grid;place-items:center;padding:24px;background:#0009}
+#bcDlg[hidden]{display:none}
+#bcDlg>div{max-width:330px;padding:20px;border-radius:18px;background:var(--surface);color:var(--active);border:1px solid var(--line)}
+#bcDlg p{margin:8px 0 18px;font-size:14px;color:var(--text)}
+#bcDlg nav,#bcDlg .row{display:flex;gap:8px}#bcDlg .row button{flex:1;justify-content:center;white-space:nowrap}
+</style>
+<div id="bcDlg" hidden role="alertdialog" aria-labelledby="bcDlgT"><div><h3 id="bcDlgT">Unsaved Changes</h3><p>You have unsaved changes. Do you want to save them before leaving?</p><div class="row"><button class="bcb" id="bcYes">Save Changes</button><button class="bcb" id="bcNo">Discard Changes</button></div></div></div>
+<script>
+(()=>{
+const $=i=>document.getElementById(i), q=s=>document.querySelector(s);
+const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
+const I={studio:'M4 4h16v16H4zM4 9h16M10 9v11',code:'M8 7l-5 5 5 5M16 7l5 5-5 5',tpl:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',copy:'M9 9h11v11H9zM5 15H4V4h11v1',chev:'m9 6 6 6-6 6',full:'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',dl:'M12 4v11M7 11l5 5 5-5M5 20h14',x:'M6 6l12 12M18 6 6 18',back:'M19 12H5M11 6l-6 6 6 6',undo:'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6',redo:'m15 7 5 5-5 5M20 12H10a6 6 0 0 0-6 6',tick:'M5 12.500l4.500 4.500L19 7.500'};
+const tabs=[...document.querySelectorAll('#detail .tabs button')], [intro,manage,admin,cast]=tabs;
+const bar=q('#detail .tabs'), line=bar.querySelector('i'), detail=$('detail'), menu=q('#detail .menu');
+const panels=()=>[...document.querySelectorAll('#detail .panel')];
+const mkTab=name=>{const b=document.createElement('button');b.setAttribute('role','tab');b.textContent=name;bar.insertBefore(b,line);const p=document.createElement('div');p.className='panel';p.hidden=true;detail.append(p);return [b,p]};
+const [edit,editP]=mkTab('Edit'), [mini,miniP]=mkTab('Mini App');
+[intro,edit,manage,mini,cast].forEach((t,i)=>{t.style.order=i;t.addEventListener('click',()=>{line.style.transform=`translateX(${i*100}%)`;[...bar.querySelectorAll('button')].forEach(x=>x.setAttribute('aria-selected',x===t))})});
+admin.style.display='none';
+const show=p=>panels().forEach(x=>x.hidden=x!==p);
+edit.onclick=()=>show(editP); mini.onclick=()=>show(miniP);
+const card=(box,icon,title,text,fn)=>{const b=document.createElement('button');b.type='button';b.innerHTML=svg(I[icon])+'<b>'+title+'</b>'+svg(I.chev)+'<small>'+text+'</small>';b.onclick=fn;box.append(b)};
+const group=(panel,title)=>{const d=document.createElement('div');d.className='emenu';d.innerHTML='<h3>'+title+'</h3>';panel.append(d);return d};
+const old=t=>[...menu.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+const nav=[...document.querySelectorAll('nav:not(#bcDlg nav)>button')];
+const g=group(editP,'Edit Your Bot');
+card(g,'studio','Editing Studio','Advanced bot customization workspace.',()=>alert('Editing Studio is coming soon.'));
+card(g,'code','Edit TPY Code','Write and manage TPY code.',()=>open());
+card(g,'tpl','Templates','Ready-made bot templates.',()=>nav[3].click());
+card(g,'copy','Clone Bot','Create a copy of an existing bot.',()=>old('Clone Bot').click());
+card(group(miniP,'Mini App'),'studio','Your Mini Apps','Create and manage mini apps.',()=>nav[2].click());
+/* Admins now lives inside Manage */
+const tpyBtn=old('Edit TPY Code'), cloneBtn=old('Clone Bot');
+[tpyBtn,cloneBtn].forEach(b=>b&&(b.style.display='none'));
+const ab=document.createElement('button');ab.type='button';ab.innerHTML=svg('M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z')+'<span>Admins</span>'+svg(I.chev);menu.append(ab);
+ab.onclick=()=>{admin.click();line.style.transform='translateX(200%)';manage.setAttribute('aria-selected','true')};
+/* editor */
+const box=$('tpy'), code=$('edCode'), head=box.querySelector('.tpyHead'), home=box.parentNode, mark=box.nextSibling;
+const btn=(cls,html,label,fn)=>{const b=document.createElement('button');b.type='button';b.className='bcb '+cls;b.innerHTML=html;b.setAttribute('aria-label',label);b.onclick=fn;return b};
+const copy=$('edCopy').cloneNode(true);$('edCopy').replaceWith(copy);
+head.append(btn('bcDl',svg(I.dl)+'Download','Download code',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/x-python'}));a.download=($('dUser').textContent.trim().replace('@','')||'bot')+'.py';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}),
+ btn('bcEx',svg(I.full),'Full screen',()=>{history.pushState({...history.state,ed:2},'');setFull(true)}));
+let timer;
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value)}catch(e){code.select();if(!document.execCommand('copy'))return}
+ const was=svg(I.copy)+'<span>Copy</span>';copy.classList.add('ok');copy.innerHTML=svg(I.tick)+'<span>Copied</span>';clearTimeout(timer);timer=setTimeout(()=>{copy.classList.remove('ok');copy.innerHTML=was},3000)};
+let base='', past=[], future=[], last='', stamp=0, own=false, full=false, on=false, after=null;
+const tool=document.createElement('div');tool.className='bcTool';
+const undo=btn('',svg(I.undo),'Undo',()=>step(past,future)), redo=btn('',svg(I.redo),'Redo',()=>step(future,past));
+const save=btn('','Save Changes','Save changes',()=>doSave()); save.id='bcSave';
+tool.append(btn('',svg(I.tpl)+'Templates','Templates',null),undo,redo,save);box.append(tool);
+const state=()=>{undo.disabled=!past.length;redo.disabled=!future.length};
+const put=v=>{own=true;code.value=v;last=v;code.dispatchEvent(new Event('input'));own=false;state()};
+const step=(from,to)=>{if(!from.length)return;to.push(code.value);stamp=0;put(from.pop())};
+code.addEventListener('input',e=>{if(own)return;
+ if(!e.isTrusted){base=last=code.value;past=[];future=[]}
+ else{if(Date.now()-stamp>500)past.push(last);stamp=Date.now();future=[];last=code.value;if(past.length>100)past.shift()}
+ state()});
+const dirty=()=>on&&!code.readOnly&&code.value!==base;
+const place=()=>{if(!on)return;box.style.top=(q('header').offsetHeight+(full?0:10))+'px';box.style.bottom=full?'0px':(q('nav').offsetHeight+10)+'px'};
+const setFull=v=>{full=v;box.classList.toggle('full',v);$('edBack').innerHTML=svg(v?I.x:I.back);place()};
+function open(){
+ (tpyBtn||menu.querySelector('button')).click();
+ on=true;document.body.append(box);box.classList.add('bcx');box.hidden=false;setFull(false);
+ history.pushState({...history.state,ed:1},'');
+}
+function close(){on=false;setFull(false);box.classList.remove('bcx');box.style.top=box.style.bottom='';box.hidden=true;menu.hidden=false;home.insertBefore(box,mark)}
+addEventListener('resize',place);
+box.addEventListener('click',e=>{if(on&&e.target.closest('#edBack')){e.stopImmediatePropagation();history.back()}},true);
+const ask=fn=>{after=fn;$('bcDlg').hidden=false};
+addEventListener('popstate',e=>{
+ if(!on)return;
+ e.stopImmediatePropagation();
+ const level=e.state?.ed||0, now=full?2:1;
+ if(!$('bcDlg').hidden){$('bcDlg').hidden=true;history.pushState({...e.state,ed:now},'');return}
+ if(level>=now)return;
+ if(dirty()){history.pushState({...e.state,ed:now},'');ask(()=>history.back());return}
+ if(level===1)setFull(false);else close();
+},true);
+/* bottom navigation and header search while the editor is open */
+nav.forEach(b=>b.addEventListener('click',e=>{if(!on)return;if(dirty()){e.stopImmediatePropagation();ask(()=>b.click())}else close()},true));
+async function doSave(){
+ if(save.getAttribute('aria-busy')==='true')return false;
+ const sent=code.value;save.setAttribute('aria-busy','true');save.disabled=true;
+ const label=t=>save.innerHTML='<i></i>'+t;label('Saving...');
+ let ok=false;try{ok=await window.bcSaveAll?.()===true}catch(e){}
+ if(ok){base=sent;label('Going Live...');await new Promise(r=>setTimeout(r,900))}
+ else{save.textContent='Not saved';await new Promise(r=>setTimeout(r,1500))}
+ save.textContent='Save Changes';save.disabled=false;save.setAttribute('aria-busy','false');return ok;
+}
+const leave=()=>{const f=after;after=null;f&&f()};
+$('bcNo').onclick=()=>{$('bcDlg').hidden=true;put(base);past=[];future=[];state();leave()};
+$('bcYes').onclick=async()=>{$('bcDlg').hidden=true;if(await doSave())leave()};
+addEventListener('beforeunload',e=>{if(dirty())e.preventDefault()});
 })();
 </script>
 </body>
