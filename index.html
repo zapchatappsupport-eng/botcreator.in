@@ -980,6 +980,7 @@ html,body{touch-action:pan-x pan-y}
     const st = e.state || { i: 0 };
     const open = document.querySelector('dialog[open]');
     if (open) return open.close();
+    if (document.querySelector('#tpy.bcx')) return; // the code editor handles Back itself
     restoring = true;
     nav[st.i].click();
     if (st.d !== undefined) rows[st.d].click();
@@ -2331,8 +2332,8 @@ catch(e){n.textContent='Key revoke nahi hui. Purani key abhi bhi chalu hai.'}};
 .emenu b{font-size:15px}.emenu small{grid-column:1/-1;font-size:13px;color:var(--text)}
 .emenu svg,.bcb svg,#bcDlg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .emenu svg:first-child{color:var(--brand)}
-#tpy.bcx{position:fixed!important;left:10px;right:10px;margin:0;height:auto!important;z-index:250}
-#tpy.bcx.full{left:0;right:0;bottom:0!important;border:0;border-radius:0;z-index:290}
+#tpy.bcx{margin:12px 0 90px;height:min(60vh,460px)!important;min-height:300px}
+#tpy.bcx.full{position:fixed!important;margin:0;height:auto!important;min-height:0;left:0;right:0;bottom:0!important;border:0;border-radius:0;z-index:290}
 #tpy.bcx .tpyBody{background:#0f1117}#tpy.bcx #edHl{color:#e6e9ef}#tpy.bcx #edCode{caret-color:#fff}
 #tpy.bcx #edCode::placeholder{color:#7d8590}#tpy.bcx #edNums{color:#6b7280;border-color:#ffffff1a}#tpy.bcx .c-com{color:#8b949e}
 #tpy.bcx #edSave,#tpy:not(.bcx) .bcb,#tpy:not(.bcx) .bcTool{display:none}
@@ -2369,7 +2370,7 @@ const card=(box,icon,title,text,fn)=>{const b=document.createElement('button');b
 const group=(panel,title)=>{const d=document.createElement('div');d.className='emenu';d.innerHTML='<h3>'+title+'</h3>';panel.append(d);return d};
 const old=t=>[...menu.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
 const nav=[...document.querySelectorAll('nav:not(#bcDlg nav)>button')];
-const g=group(editP,'Edit Your Bot');
+const g=group(editP,'Edit Bot');
 card(g,'studio','Editing Studio','Advanced bot customization workspace.',()=>alert('Editing Studio is coming soon.'));
 card(g,'code','Edit TPY Code','Write and manage TPY code.',()=>open());
 card(g,'tpl','Templates','Ready-made bot templates.',()=>nav[3].click());
@@ -2402,15 +2403,19 @@ code.addEventListener('input',e=>{if(own)return;
  else{if(Date.now()-stamp>500)past.push(last);stamp=Date.now();future=[];last=code.value;if(past.length>100)past.shift()}
  state()});
 const dirty=()=>on&&!code.readOnly&&code.value!==base;
-const place=()=>{if(!on)return;box.style.top=(q('header').offsetHeight+(full?0:10))+'px';box.style.bottom=full?'0px':(q('nav').offsetHeight+10)+'px'};
-const setFull=v=>{full=v;box.classList.toggle('full',v);$('edBack').innerHTML=svg(v?I.x:I.back);place()};
+const place=()=>{if(!on)return;box.style.top=full?q('header').offsetHeight+'px':'';box.style.bottom=full?'0px':''};
+const setFull=v=>{full=v;box.classList.toggle('full',v);$('edBack').innerHTML=svg(v?I.x:I.back);
+ const y=code.scrollTop,x=code.scrollLeft,to=v?document.body:editP;if(box.parentNode!==to)to.append(box);place();code.scrollTop=y;code.scrollLeft=x;code.dispatchEvent(new Event('scroll'))};
 function open(){
+ if(on){box.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  (tpyBtn||menu.querySelector('button')).click();
- on=true;document.body.append(box);box.classList.add('bcx');box.hidden=false;setFull(false);
+ on=true;box.classList.add('bcx');box.hidden=false;setFull(false);box.scrollIntoView({behavior:'smooth',block:'nearest'});
  history.pushState({...history.state,ed:1},'');
 }
-function close(){on=false;setFull(false);box.classList.remove('bcx');box.style.top=box.style.bottom='';box.hidden=true;menu.hidden=false;home.insertBefore(box,mark)}
+function close(){setFull(false);on=false;box.classList.remove('bcx');box.style.top=box.style.bottom='';box.hidden=true;menu.hidden=false;home.insertBefore(box,mark)}
 addEventListener('resize',place);
+/* leaving the Edit tab (tabs, Your bots, Clone Bot) closes the inline editor */
+[...tabs,mini,q('#detail .back'),g.lastElementChild].forEach(b=>b&&b.addEventListener('click',e=>{if(!on)return;if(dirty()){e.stopImmediatePropagation();ask(()=>b.click())}else close()},true));
 box.addEventListener('click',e=>{if(on&&e.target.closest('#edBack')){e.stopImmediatePropagation();history.back()}},true);
 const ask=fn=>{after=fn;$('bcDlg').hidden=false};
 addEventListener('popstate',e=>{
@@ -2437,6 +2442,30 @@ const leave=()=>{const f=after;after=null;f&&f()};
 $('bcNo').onclick=()=>{$('bcDlg').hidden=true;put(base);past=[];future=[];state();leave()};
 $('bcYes').onclick=async()=>{$('bcDlg').hidden=true;if(await doSave())leave()};
 addEventListener('beforeunload',e=>{if(dirty())e.preventDefault()});
+})();
+</script>
+<style>
+/* tabs: each takes its own text width, with equal gaps between */
+#detail .tabs{position:relative;display:flex!important;justify-content:space-between;column-gap:14px;overflow-x:auto;scrollbar-width:none}
+#detail .tabs button{flex:none;padding-left:4px;padding-right:4px;font-size:13.5px}
+#detail .tabs i{left:0;transform:none!important;transition:margin-left .25s,width .25s}
+/* square back and expand buttons */
+#tpy.bcx #edBack,#tpy.bcx .bcEx{flex:none;box-sizing:border-box;width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center}
+#tpy.bcx .bcEx svg{width:20px;height:20px}
+#tpy.bcx #edCopy{box-sizing:border-box;height:40px}
+/* edit option icons */
+.emenu button svg.eic:first-child{width:22px;height:22px;color:var(--active);fill:none;stroke:currentColor;stroke-width:2.2}
+.emenu button svg.eic.solid:first-child{fill:currentColor;stroke:none}
+</style>
+<script>
+(()=>{
+const bar=document.querySelector('#detail .tabs'), line=bar.querySelector('i');
+const move=()=>{const t=bar.querySelector('button[aria-selected="true"]');if(!t||!t.offsetWidth)return;line.style.marginLeft=t.offsetLeft+'px';line.style.width=t.offsetWidth+'px'};
+new MutationObserver(move).observe(bar,{subtree:true,attributes:true,attributeFilter:['aria-selected'],childList:true,characterData:true});
+new ResizeObserver(move).observe(bar);
+const solid='M3 7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v1.5H3zM3 10.5h8V21H7a4 4 0 0 1-4-4zM13 10.5h8V17a4 4 0 0 1-4 4h-4z';
+const icons={'Editing Studio':solid,'Templates':solid,'Edit TPY Code':'M7 7.5 2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5M14 6l-4 12','Clone Bot':'M6 8h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3zM8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2'};
+document.querySelectorAll('.emenu button').forEach(b=>{const n=b.querySelector('b').textContent,d=icons[n];if(!d)return;const s=b.querySelector('svg');s.setAttribute('class',d===solid?'eic solid':'eic');s.querySelector('path').setAttribute('d',d)});
 })();
 </script>
 </body>
