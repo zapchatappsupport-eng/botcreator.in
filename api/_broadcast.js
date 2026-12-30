@@ -1,4 +1,4 @@
-// POST /api/broadcast-media (multipart: bot_id, caption, file). Underscore file: not a separate function.
+// POST /api/broadcast-media (multipart: bot_id, caption, optional file). Underscore file: not a separate function.
 const crypto = require('crypto');
 const { put } = require('@vercel/blob');
 const MCP_URL = 'https://api.telebotcreator.com/v2/mcp/build';
@@ -16,7 +16,7 @@ async function connect(key) {
     if (notify) return null;
     const line = raw.split(/\r?\n/).filter(l => l.startsWith('data:')).pop();
     const data = JSON.parse(line ? line.slice(5) : raw);
-    if (!r.ok || data.error) throw new Error('TBC request failed.');
+    if (!r.ok || data.error) throw new Error((data.error && data.error.message) || 'TBC request failed.');
     return data.result;
   }
   await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {},
@@ -57,29 +57,44 @@ module.exports = async function broadcast(req, res, session) {
     const botid = String(form.get('bot_id') || '');
     const text = String(form.get('caption') || '').trim();
     const file = form.get('file');
-    if (!/^\d{3,}$/.test(botid) || !file || typeof file === 'string') return fail(400, 'Choose a photo or video.');
-    const type = /^image\//.test(file.type) ? 'photo' : /^video\//.test(file.type) ? 'video' : '';
-    if (!type) return fail(400, 'Choose a photo or a video.');
-    if (file.size > 4 * 1024 * 1024) return fail(413, 'File must be 4 MB or smaller.');
-    if (text.length > 1024) return fail(400, 'Caption must be 1024 characters or fewer.');
+    if (!/^\d{3,}$/.test(botid)) return fail(400, 'Choose a bot.');
+    if (!file && !text) return fail(400, 'Write a message or add media.');
+    let type = '';
+    if (file) {
+      type = /^image\//.test(file.type) ? 'photo' : /^video\//.test(file.type) ? 'video' : '';
+      if (!type) return fail(400, 'Choose a photo or a video.');
+      if (file.size > 4 * 1024 * 1024) return fail(413, 'File must be 4 MB or smaller.');
+    }
+    if (text.length > (file ? 1024 : 4000)) return fail(400, 'Message is too long.');
     if (!(await owns(session.email, botid))) return fail(403, 'This is not your bot.');
+    const call = await connect(process.env.TBC_API_KEY);
+
+    if (!file) {
+      const before = await call('list_broadcasts', { botid });
+      const reply = await call('send_broadcast', { botid, text, parse_mode: '' });
+      const after = await call('list_broadcasts', { botid });
+      // No new entry in TBC means nothing was queued: show what TBC said.
+      if (after === before) return fail(502, 'TBC did not start it: ' + reply.slice(0, 250));
+      return res.json({ ok: true, report: reply });
+    }
+
     const token = process.env.MEDIA_READ_WRITE_TOKEN;
     if (!token) return fail(503, 'Media storage is not connected.');
-
     const ext = (String(file.type).split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '');
     const blob = await put('broadcast/' + crypto.randomUUID() + '.' + ext,
       Buffer.from(await file.arrayBuffer()), { access: 'public', token, contentType: file.type });
 
     // TBC send_broadcast is text only, so run Bot.broadcast from a temporary command.
-    const call = await connect(process.env.TBC_API_KEY);
     const command = '/bc_' + crypto.randomBytes(12).toString('hex');
     const code = 'Bot.broadcast(function="send_' + type + '", ' + type + '=' + JSON.stringify(blob.url) +
       (text ? ', caption=' + JSON.stringify(text) : '') + ', warnings=False)';
     await call('save_command', { botid, command, code });
     try {
-      const report = await call('test_command', { botid, command });
-      if (/did not run/i.test(report)) return fail(502, 'Broadcast did not start: ' + report.slice(0, 200));
-      return res.json({ ok: true, report });
+      const before = await call('list_broadcasts', { botid });
+      const reply = await call('test_command', { botid, command });
+      const after = await call('list_broadcasts', { botid });
+      if (after === before) return fail(502, 'Broadcast did not start: ' + reply.slice(0, 250));
+      return res.json({ ok: true, report: reply });
     } finally {
       await call('delete_command', { botid, command }).catch(() => {});
     }
