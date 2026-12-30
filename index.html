@@ -2162,10 +2162,9 @@ go.onclick=async()=>{const b=bot(),t=text.value.trim();if(!b)return;
  if(!t&&!file){note.textContent='Write a message or add media.';return}
  if(!confirm('Send this to all users of @'+uname(b)+'?'))return;
  go.disabled=true;go.classList.add('busy');go.textContent='Broadcasting...';note.textContent='';
- try{if(file){const f=new FormData();f.append('bot_id',b.id);f.append('caption',t);f.append('file',file);
+ try{{const f=new FormData();f.append('bot_id',b.id);f.append('caption',t);if(file)f.append('file',file);
    const r=await fetch('/api/broadcast-media',{method:'POST',headers:{Authorization:'Bearer '+JSON.parse(localStorage.getItem('bc_session')).session},body:f});
-   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw new Error(d.error||'Photo and video broadcast is not set up on the server yet.')}
-  else await act('send_broadcast',{bot_id:String(b.id),text:t,confirm:'SEND TO ALL USERS'});
+   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw new Error(d.error||'Broadcast was not sent.')}
   text.value='';clear();go.textContent='Done ✓'}catch(e){note.textContent=brand(e.message);go.textContent='Broadcast'}
  go.classList.remove('busy');setTimeout(()=>{go.textContent='Broadcast';go.disabled=false},2000)};
 };
