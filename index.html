@@ -2228,7 +2228,7 @@ const size=()=>{const vv=window.visualViewport, h=vv?vv.height:innerHeight; if(i
 window.visualViewport&&['resize','scroll'].forEach(t=>visualViewport.addEventListener(t,size));
 const open=()=>{
   if(!f){const u8=Uint8Array.from(atob(AI_B64),x=>x.charCodeAt(0));
-    try{const c=JSON.parse(localStorage.getItem('bf_cfg'));if(!c||!c.key)throw 0}catch(e){localStorage.setItem('bf_cfg',JSON.stringify({p:'nvidia',key:'server',model:'meta/llama-3.3-70b-instruct',base:''}))}
+    try{const c=JSON.parse(localStorage.getItem('bf_cfg'));if(!c||!c.key||c.p==='nvidia')throw 0}catch(e){localStorage.setItem('bf_cfg',JSON.stringify({p:'nvidia',key:'server',model:'nvidia/nemotron-3-ultra-550b-a55b',base:''}))}
     f=document.createElement('iframe');f.id='aiFrame';f.title='BotCreator AI';f.allow='clipboard-write; microphone';
     f.onload=()=>{theme();dress();['focusin','focusout'].forEach(t=>f.contentDocument.addEventListener(t,()=>[60,300,700].forEach(ms=>setTimeout(size,ms))));const w=f.contentWindow, own=w.fetch.bind(w);
       w.fetch=(u,o={})=>{const h=o.headers||{};if(String(u).startsWith('https://integrate.api.nvidia.com/v1/')&&(h.Authorization||h.authorization)==='Bearer server'){
