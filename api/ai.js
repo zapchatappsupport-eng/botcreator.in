@@ -4,7 +4,10 @@ const BASE='https://integrate.api.nvidia.com/v1/';
 module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   try{
-    if(!requireSession(req,res))return;
+    const session=requireSession(req,res);
+    if(!session)return;
+    // /api/ai?broadcast=1 (kept here to stay within the function limit)
+    if(req.query.broadcast)return await require('./_broadcast')(req,res,session);
     const key=process.env.NVIDIA_API_KEY;
     if(!key)return res.status(503).json({error:{message:'NVIDIA_API_KEY is not set in Vercel.'}});
     const chat=req.method==='POST';
