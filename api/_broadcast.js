@@ -1,5 +1,6 @@
-// Broadcast for owned bots. Not a separate Vercel function (underscore file).
+// POST /api/broadcast-media (multipart: bot_id, caption, file). Underscore file: not a separate function.
 const crypto = require('crypto');
+const { put } = require('@vercel/blob');
 const MCP_URL = 'https://api.telebotcreator.com/v2/mcp/build';
 
 async function connect(key) {
@@ -38,43 +39,51 @@ async function owns(email, botid) {
   return (data.bots || []).some(b => String(b.id || b.tbc_bot_id) === botid);
 }
 
-// POST body: { botid, text, mediaUrl?, mediaType?: 'photo'|'video', testUserId?, confirm: true }
-module.exports = async function broadcast(req, res, session) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
-  const b = req.body || {};
-  const botid = String(b.botid || '');
-  const text = String(b.text || '').trim();
-  const mediaUrl = String(b.mediaUrl || '');
-  const type = b.mediaType === 'video' ? 'video' : 'photo';
-  if (!/^\d{3,}$/.test(botid) || b.confirm !== true) return res.status(400).json({ error: 'botid and confirm are required.' });
-  if (!text && !mediaUrl) return res.status(400).json({ error: 'Add a message, photo or video.' });
-  if (text.length > (mediaUrl ? 1024 : 4000)) return res.status(400).json({ error: 'Message is too long.' });
-  if (mediaUrl) {
-    let host = '';
-    try { const u = new URL(mediaUrl); if (u.protocol === 'https:') host = u.hostname; } catch (_) {}
-    if (!host.endsWith('.public.blob.vercel-storage.com')) return res.status(400).json({ error: 'Upload the file first.' });
+async function readForm(req) {
+  let body = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!body) {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    body = Buffer.concat(chunks);
   }
+  return new Response(body, { headers: { 'content-type': req.headers['content-type'] || '' } }).formData();
+}
+
+module.exports = async function broadcast(req, res, session) {
+  const fail = (status, error) => res.status(status).json({ error });
+  if (req.method !== 'POST') return fail(405, 'Use POST.');
   try {
-    if (!(await owns(session.email, botid))) return res.status(403).json({ error: 'This is not your bot.' });
+    const form = await readForm(req);
+    const botid = String(form.get('bot_id') || '');
+    const text = String(form.get('caption') || '').trim();
+    const file = form.get('file');
+    if (!/^\d{3,}$/.test(botid) || !file || typeof file === 'string') return fail(400, 'Choose a photo or video.');
+    const type = /^image\//.test(file.type) ? 'photo' : /^video\//.test(file.type) ? 'video' : '';
+    if (!type) return fail(400, 'Choose a photo or a video.');
+    if (file.size > 4 * 1024 * 1024) return fail(413, 'File must be 4 MB or smaller.');
+    if (text.length > 1024) return fail(400, 'Caption must be 1024 characters or fewer.');
+    if (!(await owns(session.email, botid))) return fail(403, 'This is not your bot.');
+    const token = process.env.MEDIA_READ_WRITE_TOKEN;
+    if (!token) return fail(503, 'Media storage is not connected.');
+
+    const ext = (String(file.type).split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '');
+    const blob = await put('broadcast/' + crypto.randomUUID() + '.' + ext,
+      Buffer.from(await file.arrayBuffer()), { access: 'public', token, contentType: file.type });
+
+    // TBC send_broadcast is text only, so run Bot.broadcast from a temporary command.
     const call = await connect(process.env.TBC_API_KEY);
-    if (!mediaUrl) {
-      const report = await call('send_broadcast', { botid, text, parse_mode: '' });
-      return res.json({ ok: true, report });
-    }
-    // send_broadcast is text only, so run Bot.broadcast from a temporary command.
     const command = '/bc_' + crypto.randomBytes(12).toString('hex');
-    const code = 'Bot.broadcast(function="send_' + type + '", ' + type + '=' + JSON.stringify(mediaUrl) +
+    const code = 'Bot.broadcast(function="send_' + type + '", ' + type + '=' + JSON.stringify(blob.url) +
       (text ? ', caption=' + JSON.stringify(text) : '') + ', warnings=False)';
     await call('save_command', { botid, command, code });
     try {
-      const report = await call('test_command', { botid, command,
-        ...(b.testUserId ? { test_user_id: String(b.testUserId) } : {}) });
-      if (/did not run/i.test(report)) return res.status(502).json({ error: 'Broadcast did not start.', report });
+      const report = await call('test_command', { botid, command });
+      if (/did not run/i.test(report)) return fail(502, 'Broadcast did not start: ' + report.slice(0, 200));
       return res.json({ ok: true, report });
     } finally {
       await call('delete_command', { botid, command }).catch(() => {});
     }
   } catch (e) {
-    return res.status(502).json({ error: String(e.message).slice(0, 300) });
+    return fail(502, String(e.message).slice(0, 300));
   }
 };
