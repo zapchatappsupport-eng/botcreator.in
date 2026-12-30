@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/broadcast-media", "destination": "/api/ai?broadcast=1" },
     { "source": "/mcp", "destination": "/api/oauth?r=mcp" },
     { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth?r=resource" },
     { "source": "/.well-known/oauth-protected-resource/:path*", "destination": "/api/oauth?r=resource" },
