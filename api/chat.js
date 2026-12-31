@@ -3,98 +3,74 @@ export const maxDuration = 60;
 // Set to true ONLY after your app can read <apply> blocks, save the code, test it and send errors back.
 const CAN_APPLY = false;
 
-/* ---------- READY QR BOT (the code writes it, not the model, so it cannot break) ---------- */
-const pick = (list, random) => list[random ? Math.floor(Math.random() * list.length) : 0];
-
-function qrBot(random) {
-  const p = list => pick(list, random);
-  const style = () => {
-    const s = p(["primary", "success", "danger", ""]);
-    return s ? `, "style": "${s}"` : "";
-  };
-  const btn = (text, data) => `{"text": "${text}", "callback_data": "${data}"${style()}}`;
-
-  const create = p(["🔳 Create QR Code", "⚡ Make My QR", "🪄 Generate QR", "📲 New QR Code"]);
-  const help = p(["📖 How to use", "💡 Guide", "❓ Help"]);
-  const about = p(["ℹ️ About", "🤖 About Bot", "✨ Info"]);
-  const home = p(["🏠 Home", "🔙 Main Menu", "🏡 Start Page"]);
-  const again = p(["🔁 Make another", "➕ One more QR", "♻️ New QR"]);
-  const cancel = p(["❌ Cancel", "✖️ Stop", "🚫 Cancel"]);
-  const welcome = p([
-    "👋 Welcome to QR Maker!\\n\\nSend me a link and I will turn it into a QR code.",
-    "✨ Hello! I turn any link into a QR code.\\n\\nJust send me your link.",
-    "🚀 QR Studio is ready!\\n\\nDrop a link and get your QR image."
-  ]);
-
-  const two = [btn(help, "help"), btn(about, "about")];
-  const startRows = p([
-    `    [${btn(create, "make_qr")}],\n    [${two.join(", ")}]`,
-    `    [${two.join(", ")}],\n    [${btn(create, "make_qr")}]`,
-    `    [${btn(create, "make_qr")}],\n    [${two[0]}],\n    [${two[1]}]`
-  ]);
-
-  return String.raw`Command: /start
+/* ---------- READY QR BOT (sent exactly as written, the model cannot change it) ---------- */
+const QR_BOT = String.raw`Command: /start
 ---
 keyboard = [
-${startRows}
+    [{"text": "🔳 Create QR Code", "callback_data": "make_qr", "style": "primary"}],
+    [{"text": "📖 How to use", "callback_data": "help", "style": "success"},
+     {"text": "ℹ️ About", "callback_data": "about", "style": "danger"}]
 ]
-bot.sendMessage("${welcome}", reply_markup={"inline_keyboard": keyboard})
-Bot.handleNextCommand("qr_get_link")
+bot.sendMessage("👋 Welcome to QR Maker!\n\nSend me a link and I will turn it into a QR code.", reply_markup={"inline_keyboard": keyboard})
 ---
+
 Command: make_qr
 ---
-keyboard = [[${btn(cancel, "cancel")}]]
+keyboard = [[{"text": "❌ Cancel", "callback_data": "cancel", "style": "danger"}]]
 bot.sendMessage("🔗 Send me the link now.\nExample: https://google.com", reply_markup={"inline_keyboard": keyboard})
-Bot.handleNextCommand("qr_get_link")
+Bot.handleNextCommand("get_link")
 ---
-Command: qr_get_link
+
+Command: get_link
 ---
 link = str(msg or "").strip()
+
 if link == "/start":
     Bot.runCommand("/start")
 elif "." not in link or " " in link:
     bot.sendMessage("⚠️ That is not a valid link. Please send it again.")
-    Bot.handleNextCommand("qr_get_link")
+    Bot.handleNextCommand("get_link")
 else:
     if not link.lower().startswith(("http://", "https://")):
         link = "https://" + link
-    data = link.replace("%", "%25").replace("&", "%26").replace("#", "%23").replace("+", "%2B")
-    qr = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data=" + data
+    qr = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data=" + link.replace("%", "%25").replace("&", "%26").replace("#", "%23").replace("+", "%2B")
     keyboard = [
-        [${btn(again, "make_qr")}],
-        [${btn(home, "/start")}]
+        [{"text": "🔁 Make another", "callback_data": "make_qr", "style": "success"}],
+        [{"text": "🏠 Home", "callback_data": "/start", "style": "primary"}]
     ]
     bot.sendPhoto(photo=qr, caption="✅ Your QR code is ready!\n" + link, reply_markup={"inline_keyboard": keyboard})
-    Bot.handleNextCommand("qr_get_link")
 ---
+
 Command: help
 ---
-keyboard = [[${btn(create, "make_qr")}]]
-bot.sendMessage("📖 1. Tap the button\n2. Send your link\n3. Get your QR image", reply_markup={"inline_keyboard": keyboard})
+keyboard = [[{"text": "🔳 Create QR Code", "callback_data": "make_qr", "style": "primary"}]]
+bot.sendMessage("📖 1. Tap Create QR Code\n2. Send your link\n3. Get your QR image", reply_markup={"inline_keyboard": keyboard})
 ---
+
 Command: about
 ---
-keyboard = [[${btn(home, "/start")}]]
+keyboard = [[{"text": "🏠 Home", "callback_data": "/start", "style": "primary"}]]
 bot.sendMessage("ℹ️ QR Maker bot, made with BotCreator.", reply_markup={"inline_keyboard": keyboard})
 ---
+
 Command: cancel
 ---
 Bot.handleNextCommand("cancelled")
 bot.sendMessage("Cancelled. Send /start to begin again.")
 ---
+
 Command: cancelled
 ---
 Bot.runCommand("/start")
 ---`;
-}
 
 // Only a request for a NEW link-to-QR bot. Edits and fixes go to the model.
 function wantsNewQrBot(text) {
   const t = text.toLowerCase();
-  return /\bqr\b|क्यूआर/.test(t)
+  return /\bqr\b|क्यू ?आर/.test(t)
     && /link|url|लिंक/.test(t)
     && /bana|make|create|build|source|code|बना|कोड/.test(t)
-    && !/@|change|edit|add|fix|error|remove|colou?r|scan|read|badal|hata|बदल|हटा|कलर|एरर|ठीक/.test(t);
+    && !/@|change|edit|\badd\b|fix|error|remove|colou?r|scan|read|badal|hata|बदल|हटा|कलर|एरर|ठीक कर/.test(t);
 }
 
 function readyReply(text) {
@@ -103,7 +79,7 @@ function readyReply(text) {
     : /\b(bana|banao|do|mujhe|mera|kar|chahiye)\b/i.test(text)
       ? "Ise paste karke test karein. Pehle bot ke purane commands delete kar dein."
       : "Paste this and test it. Delete the bot's old commands first.";
-  const content = "```\n" + qrBot(true) + "\n```\n" + note;
+  const content = "```\n" + QR_BOT + "\n```\n" + note;
   const chunk = JSON.stringify({ choices: [{ index: 0, delta: { content } }] });
   return new Response(`data: ${chunk}\n\ndata: [DONE]\n\n`, {
     headers: { "Content-Type": "text/event-stream" }
@@ -180,7 +156,7 @@ Add only the buttons asked into the existing keyboard code, plus the commands th
 When finished, give a button that opens the bot: https://t.me/BOTUSERNAME?text=%2Fstart
 
 WORKING EXAMPLE (link to QR). Follow its structure. If asked for a fresh look, change emojis, wording, placement and colours, never the logic.
-` + qrBot(false);
+` + QR_BOT;
 
 const APPLY = String.raw`
 APPLYING CHANGES
