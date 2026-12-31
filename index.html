@@ -2303,11 +2303,13 @@ function run(map,ops,said=''){
       else{const L=c.split('\n'),F=op.find.trim().split('\n').map(x=>x.trim()),at=L.map((_,i)=>i).filter(i=>F.every((f,j)=>(L[i+j]||'').trim()===f));if(at.length!==1)no();
         const pad=L[at[0]].match(/^\s*/)[0];L.splice(at[0],F.length,...(op.replace?op.replace.trim().split('\n').map(x=>pad+x):[]));work[cmd]=L.join('\n')}}
     else if(op.do==='feature'){const mark='# feature:'+op.id;
-      if(Object.keys(op.commands).some(n=>n in work)||(work['/start']||'').includes(mark))throw new Error('Yeh pehle se laga hai. Badalne ke liye pehle "undo" karein ya wo commands hatayein.');
+      const has=(work['/start']||'').includes(mark);
+      if(op.id==='captcha'&&!has&&/captcha|कैप्चा|randomInt/i.test(work['/start']||''))throw new Error('/start mein purana captcha code hai. Pehle "undo" likhein, phir "captcha lagao".');
+      if(!op.replace&&(Object.keys(op.commands).some(n=>n in work)||has))throw new Error('Yeh pehle se laga hai. Badalne ke liye pehle "undo" karein ya wo commands hatayein.');
       if(!('/start' in work))work['/start']='bot.sendMessage("👋 Welcome!")';
       if(op.button)add('/start','reply',[{text:op.button}]);
       Object.assign(work,op.commands);
-      if(op.guard){const body=work['/start'];if(/\"\"\"|'''/.test(body))throw new Error('/start mein multi-line text hai, ise haath se jodna hoga');
+      if(op.guard&&!has){const body=work['/start'];if(/\"\"\"|'''/.test(body))throw new Error('/start mein multi-line text hai, ise haath se jodna hoga');
         work['/start']=mark+'\n'+op.guard.replace('__BODY__',()=>body.replace(/^(?=.)/gm,'    '))}}
     else throw new Error('Unknown kaam: '+op.do)}
   const parts=Object.entries(work).map(([n,c])=>[n,shut(flags[n],c)]).filter(([n,c])=>c!==map[n]);
