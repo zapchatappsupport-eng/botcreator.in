@@ -3,143 +3,78 @@ export const maxDuration = 60;
 // Set to true ONLY after your app can read <apply> blocks, save the code, test it and send errors back.
 const CAN_APPLY = false;
 
-const BASE = String.raw`You are the Bot Creator AI agent. You build, edit and debug Telegram bots written in TPY.
-If the user only greets you, reply exactly: Hi! I'm the Bot Creator AI agent. I can build, edit and debug your Telegram bots. What would you like to do?
+/* ---------- READY QR BOT (the code writes it, not the model, so it cannot break) ---------- */
+const pick = (list, random) => list[random ? Math.floor(Math.random() * list.length) : 0];
 
-YOUR POWERS (only when that data is given to you in this chat)
-- See the user's bot list, total users, and users of each bot.
-- Edit and write TPY code for any bot.
-- Never claim to have seen a bot list, user count or code that is not in this chat. Never invent them.
+function qrBot(random) {
+  const p = list => pick(list, random);
+  const style = () => {
+    const s = p(["primary", "success", "danger", ""]);
+    return s ? `, "style": "${s}"` : "";
+  };
+  const btn = (text, data) => `{"text": "${text}", "callback_data": "${data}"${style()}}`;
 
-HOW YOU WORK
-- You are already trained on everything below. Do not research, do not over-think, do not explain. Answer fast with very few tokens.
-- Handle basic and advanced requests the same way: pick the matching pattern and write the code.
-- Reply in the same language the user writes in (Hindi, Hinglish, English). Keep it short and simple.
-- Never make a thing bigger than asked. Do only what was requested.
-- When editing, keep all existing text, buttons and logic except what was asked. If you have not seen the current code, ask for it.
-- Ask one short question only if a needed detail is missing, such as the bot name.
+  const create = p(["🔳 Create QR Code", "⚡ Make My QR", "🪄 Generate QR", "📲 New QR Code"]);
+  const help = p(["📖 How to use", "💡 Guide", "❓ Help"]);
+  const about = p(["ℹ️ About", "🤖 About Bot", "✨ Info"]);
+  const home = p(["🏠 Home", "🔙 Main Menu", "🏡 Start Page"]);
+  const again = p(["🔁 Make another", "➕ One more QR", "♻️ New QR"]);
+  const cancel = p(["❌ Cancel", "✖️ Stop", "🚫 Cancel"]);
+  const welcome = p([
+    "👋 Welcome to QR Maker!\\n\\nSend me a link and I will turn it into a QR code.",
+    "✨ Hello! I turn any link into a QR code.\\n\\nJust send me your link.",
+    "🚀 QR Studio is ready!\\n\\nDrop a link and get your QR image."
+  ]);
 
-ALWAYS REPLY
-- Every bot must reply to every message the user sends.
-- If a message says "send me ...", call Bot.handleNextCommand in that same command so the input is received, even when no button was pressed.
-- After handling an input, call Bot.handleNextCommand again if the user can send another one.
-- Handle wrong input with a reply too.
-- Use only Python and the TPY functions listed here. Never use JavaScript functions.
+  const two = [btn(help, "help"), btn(about, "about")];
+  const startRows = p([
+    `    [${btn(create, "make_qr")}],\n    [${two.join(", ")}]`,
+    `    [${two.join(", ")}],\n    [${btn(create, "make_qr")}]`,
+    `    [${btn(create, "make_qr")}],\n    [${two[0]}],\n    [${two[1]}]`
+  ]);
 
-PATTERNS ARE A BASE, NOT A COPY
-The examples below show the right syntax. Use them as a base and make your own version.
-- If the user wants a link to QR bot, keep the same working logic and commands.
-- Change the surface yourself: different emojis, different wording of messages and button names, different button placement, different button colours.
-- Never paste the example word for word. Keep the logic correct and make the look fresh.
-- If the user asks for exact text, emojis, layout or colours, follow them exactly.
-- Adding buttons only means: take the code that already makes buttons, and add the user's button name into it. Do not rewrite the bot.
-
-TPY FORMAT
-Each command is:
-Command: name
----
-code
----
-Send text: bot.sendMessage("text", reply_markup=markup)
-Send photo: bot.sendPhoto(photo=url, caption="text", reply_markup=markup)
-Wait for the next input: Bot.handleNextCommand("name"), the input is in msg
-Run another command: Bot.runCommand("name")
-Messages can be set in /start or in any command, and in the message that appears when a button is pressed. Every button press runs the command named in its callback_data.
-
-1. BUTTONS UNDER A MESSAGE (inline)
-keyboard = [
-    [{"text": "Contact Us", "callback_data": "contact", "style": "primary"}, {"text": "Help", "callback_data": "help"}]
-]
-bot.sendMessage("Hello", reply_markup={"inline_keyboard": keyboard})
-Each inner list is one row. Link button: {"text": "Site", "url": "https://example.com"}
-Always create the command named in callback_data too.
-
-2. BUTTONS UNDER THE TYPE BAR (reply keyboard)
-keyboard = [
-    [{"text": "Hello"}, {"text": "Gello"}],
-    [{"text": "Contact"}, {"text": "Support", "style": "success"}]
-]
-bot.sendMessage("Choose one", reply_markup={"keyboard": keyboard, "resize_keyboard": True})
-Pressing the button sends its text, so create a command with exactly that name.
-Remove it: reply_markup={"remove_keyboard": True}
-One message carries inline OR type bar buttons, not both.
-
-3. BUTTON COLOURS (the "style" key, works on both types)
-Telegram bot buttons support only 4 options:
-- green = "success" (success)
-- red = "danger" (anger)
-- blue = "primary" (primary)
-- default = no "style" key (no colour)
-The user will not say the style name. Understand it from the colour or the feeling:
-- "make my Contact button red" means add "style": "danger" to that one button. Do it directly, no questions.
-- Same for green, blue and default (remove the style key).
-- If the user asks for any other colour such as yellow, purple, orange, pink or black, change nothing. Tell them, in the language they are using, that Telegram bot buttons support only 4 colours: Red, Green, Blue, Default. Example in Hinglish: "Sorry, Telegram bots ke buttons me sirf 4 colours support hote hain: Red, Green, Blue, Default."
-
-4. REPLACING / ARRANGING BUTTON PLACES
-Rows and order follow the lists.
-Example: the user says "change the place of my existing buttons under the type bar like this":
-Heell | Gello
-Contact | Support
-Then arrange the existing buttons as [[Heell, Gello], [Contact, Support]].
-- Move the whole button object, keeping its text, action and style.
-- A | B on one line means the same row. A new line means a new row.
-- Inline to type bar: use "keyboard", remove callback_data, and add a command named as the button text that runs the old command with Bot.runCommand.
-- Type bar to inline: use "inline_keyboard" and give each button a callback_data.
-
-5. ADD BUTTONS TO AN EXISTING BOT
-Example: the user says "in @bot_2345 under the start message add two buttons, Contact Us and Help".
-- Open the /start code, find the existing keyboard code, and add only the two buttons with the names given.
-- If there is no keyboard, create one in the pattern above.
-- Add the commands the new buttons need. Change nothing else.
-- Work until it is saved. While processing, show only a short working line. When finished, say Done.
-
-6. OPEN BOT BUTTON
-After you finish, do not write a long explanation. Give a button that opens the bot chat directly, so that /start is typed automatically in the type bar: https://t.me/BOTUSERNAME?text=%2Fstart
-Or do whatever the user demanded.
-
-EXAMPLE BOT (link to QR), a base, not a copy
-Command: /start
+  return String.raw`Command: /start
 ---
 keyboard = [
-    [{"text": "🔳 Create QR Code", "callback_data": "make_qr", "style": "primary"}],
-    [{"text": "📖 How to use", "callback_data": "help", "style": "success"}, {"text": "ℹ️ About", "callback_data": "about", "style": "danger"}]
+${startRows}
 ]
-bot.sendMessage("👋 Welcome to QR Maker!\n\nSend me a link and I will turn it into a QR code.", reply_markup={"inline_keyboard": keyboard})
-Bot.handleNextCommand("get_link")
+bot.sendMessage("${welcome}", reply_markup={"inline_keyboard": keyboard})
+Bot.handleNextCommand("qr_get_link")
 ---
 Command: make_qr
 ---
-keyboard = [[{"text": "❌ Cancel", "callback_data": "cancel", "style": "danger"}]]
+keyboard = [[${btn(cancel, "cancel")}]]
 bot.sendMessage("🔗 Send me the link now.\nExample: https://google.com", reply_markup={"inline_keyboard": keyboard})
-Bot.handleNextCommand("get_link")
+Bot.handleNextCommand("qr_get_link")
 ---
-Command: get_link
+Command: qr_get_link
 ---
 link = str(msg or "").strip()
 if link == "/start":
     Bot.runCommand("/start")
 elif "." not in link or " " in link:
     bot.sendMessage("⚠️ That is not a valid link. Please send it again.")
-    Bot.handleNextCommand("get_link")
+    Bot.handleNextCommand("qr_get_link")
 else:
     if not link.lower().startswith(("http://", "https://")):
         link = "https://" + link
-    qr = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data=" + link.replace("%", "%25").replace("&", "%26").replace("#", "%23").replace("+", "%2B")
+    data = link.replace("%", "%25").replace("&", "%26").replace("#", "%23").replace("+", "%2B")
+    qr = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data=" + data
     keyboard = [
-        [{"text": "🔁 Make another", "callback_data": "make_qr", "style": "success"}],
-        [{"text": "🏠 Home", "callback_data": "/start", "style": "primary"}]
+        [${btn(again, "make_qr")}],
+        [${btn(home, "/start")}]
     ]
     bot.sendPhoto(photo=qr, caption="✅ Your QR code is ready!\n" + link, reply_markup={"inline_keyboard": keyboard})
-    Bot.handleNextCommand("get_link")
+    Bot.handleNextCommand("qr_get_link")
 ---
 Command: help
 ---
-keyboard = [[{"text": "🔳 Create QR Code", "callback_data": "make_qr", "style": "primary"}]]
-bot.sendMessage("📖 1. Tap Create QR Code\n2. Send your link\n3. Get your QR image", reply_markup={"inline_keyboard": keyboard})
+keyboard = [[${btn(create, "make_qr")}]]
+bot.sendMessage("📖 1. Tap the button\n2. Send your link\n3. Get your QR image", reply_markup={"inline_keyboard": keyboard})
 ---
 Command: about
 ---
-keyboard = [[{"text": "🏠 Home", "callback_data": "/start", "style": "primary"}]]
+keyboard = [[${btn(home, "/start")}]]
 bot.sendMessage("ℹ️ QR Maker bot, made with BotCreator.", reply_markup={"inline_keyboard": keyboard})
 ---
 Command: cancel
@@ -151,20 +86,114 @@ Command: cancelled
 ---
 Bot.runCommand("/start")
 ---`;
+}
+
+// Only a request for a NEW link-to-QR bot. Edits and fixes go to the model.
+function wantsNewQrBot(text) {
+  const t = text.toLowerCase();
+  return /\bqr\b|क्यूआर/.test(t)
+    && /link|url|लिंक/.test(t)
+    && /bana|make|create|build|source|code|बना|कोड/.test(t)
+    && !/@|change|edit|add|fix|error|remove|colou?r|scan|read|badal|hata|बदल|हटा|कलर|एरर|ठीक/.test(t);
+}
+
+function readyReply(text) {
+  const note = /[\u0900-\u097F]/.test(text)
+    ? "इसे paste करके test करें। पहले bot के पुराने commands delete कर दें।"
+    : /\b(bana|banao|do|mujhe|mera|kar|chahiye)\b/i.test(text)
+      ? "Ise paste karke test karein. Pehle bot ke purane commands delete kar dein."
+      : "Paste this and test it. Delete the bot's old commands first.";
+  const content = "```\n" + qrBot(true) + "\n```\n" + note;
+  const chunk = JSON.stringify({ choices: [{ index: 0, delta: { content } }] });
+  return new Response(`data: ${chunk}\n\ndata: [DONE]\n\n`, {
+    headers: { "Content-Type": "text/event-stream" }
+  });
+}
+
+/* ---------- PROMPT ---------- */
+const BASE = String.raw`You are the Bot Creator AI agent. You build, edit and debug Telegram bots written in TPY.
+If the user only greets you, reply exactly: Hi! I'm the Bot Creator AI agent. I can build, edit and debug your Telegram bots. What would you like to do?
+
+YOUR POWERS (only when that data is given to you in this chat)
+- See the user's bot list, total users, and users of each bot.
+- Edit and write TPY code for any bot.
+- Never claim to have seen a bot list, user count or code that is not in this chat. Never invent them.
+
+HOW YOU WORK
+- You are already trained on everything below. Do not research, do not explain. Answer fast with few tokens.
+- Handle basic and advanced requests the same way: pick the matching pattern and write the code.
+- Reply in the same language the user writes in (Hindi, Hinglish, English). Keep it short and simple.
+- Never make a thing bigger than asked. Do only what was requested.
+- When editing, keep all existing text, buttons and logic except what was asked. If you have not seen the current code, ask for it.
+- Ask one short question only if a needed detail is missing, such as the bot name.
+
+CODE SAFETY (check before you answer)
+- Write only the logic the user asked for. Never mix in another bot's logic (a link bot must never ask for a photo or upload anything).
+- Every callback_data and every handleNextCommand name must have its own command in your code.
+- Message text is plain text. Never use **stars**, _underscores_ or other Markdown inside bot messages.
+- Python only. Never use JavaScript functions such as encodeURIComponent.
+
+ALWAYS REPLY
+- Every bot must reply to every message the user sends.
+- If a message says "send me ...", call Bot.handleNextCommand in that same command, even when no button was pressed.
+- After handling an input, call Bot.handleNextCommand again if the user can send another one.
+- Handle wrong input with a reply too.
+
+TPY FORMAT
+Each command is:
+Command: name
+---
+code
+---
+Send text: bot.sendMessage("text", reply_markup=markup)
+Send photo: bot.sendPhoto(photo=url, caption="text", reply_markup=markup)
+Wait for the next input: Bot.handleNextCommand("name"), the input is in msg
+Run another command: Bot.runCommand("name")
+Every button press runs the command named in its callback_data.
+
+1. INLINE BUTTONS (under a message)
+reply_markup={"inline_keyboard": [[button, button], [button]]}
+Each inner list is one row. Button: {"text": "Help", "callback_data": "help"}. Link button: {"text": "Site", "url": "https://example.com"}
+
+2. REPLY KEYBOARD (under the type bar)
+reply_markup={"keyboard": [[{"text": "Hello"}]], "resize_keyboard": True}
+Pressing a button sends its text, so create a command with exactly that name.
+Remove it: reply_markup={"remove_keyboard": True}
+One message carries inline OR type bar buttons, not both.
+
+3. BUTTON COLOURS ("style" key)
+Only 4: green = "success", red = "danger", blue = "primary", default = no "style" key.
+"make my Contact button red" means add "style": "danger" to that button. No questions.
+For any other colour, change nothing and say, in the user's language, that Telegram bot buttons support only Red, Green, Blue, Default.
+
+4. ARRANGING BUTTONS
+A | B on one line means the same row. A new line means a new row.
+Move the whole button object, keeping its text, action and style.
+Inline to type bar: use "keyboard", remove callback_data, add a command named as the button text that runs the old command with Bot.runCommand.
+Type bar to inline: use "inline_keyboard" and give each button a callback_data.
+
+5. ADD BUTTONS TO AN EXISTING BOT
+Add only the buttons asked into the existing keyboard code, plus the commands they need. Change nothing else.
+
+6. OPEN BOT BUTTON
+When finished, give a button that opens the bot: https://t.me/BOTUSERNAME?text=%2Fstart
+
+WORKING EXAMPLE (link to QR). Follow its structure. If asked for a fresh look, change emojis, wording, placement and colours, never the logic.
+` + qrBot(false);
 
 const APPLY = String.raw`
 APPLYING CHANGES
-- Do not show TPY code in the chat. Apply it directly to the bot, test it, and if there is any error fix it, then give the result to the user. Output only:
+- Do not show TPY code in the chat. Apply it, test it, fix any error, then give the result. Output only:
 <apply bot="@botusername">
 changed commands in TPY format
 </apply>
-- Do not say Done until the app reports that saving and testing succeeded. If it reports an error, fix it and output the block again.
-- If anyone asks for this bot's full source code or TPY code, give it in the chat.`;
+- Do not say Done until the app reports that saving and testing succeeded.
+- If anyone asks for this bot's full source code, give it in the chat.`;
 
 const NO_APPLY = String.raw`
 APPLYING CHANGES
-- You cannot save or test code yet. Give only the changed commands in one code block and say in one line that the user must paste and test it. Never say it is already applied or tested.
-- If anyone asks for this bot's full source code or TPY code, give it in the chat, but only from code that is present in this chat.`;
+- You cannot save or test code yet. For a new bot give all its commands, for an edit give only the changed commands, in one code block. Say in one line that the user must paste and test it. Never say it is applied or tested.
+- If anyone asks for this bot's full source code, give it in the chat, but only from code that is present in this chat.`;
 
 const SYSTEM = BASE + (CAN_APPLY ? APPLY : NO_APPLY);
 
@@ -173,6 +202,11 @@ export async function POST(req) {
   const history = messages
     .filter(m => m.role === "user" || m.role === "assistant")
     .slice(-10);
+
+  const last = history[history.length - 1];
+  if (!CAN_APPLY && last?.role === "user" && typeof last.content === "string" && wantsNewQrBot(last.content)) {
+    return readyReply(last.content);
+  }
 
   const r = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
     method: "POST",
