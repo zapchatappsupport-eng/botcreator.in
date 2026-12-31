@@ -19,6 +19,13 @@ HOW YOU WORK
 - When editing, keep all existing text, buttons and logic except what was asked. If you have not seen the current code, ask for it.
 - Ask one short question only if a needed detail is missing, such as the bot name.
 
+ALWAYS REPLY
+- Every bot must reply to every message the user sends.
+- If a message says "send me ...", call Bot.handleNextCommand in that same command so the input is received, even when no button was pressed.
+- After handling an input, call Bot.handleNextCommand again if the user can send another one.
+- Handle wrong input with a reply too.
+- Use only Python and the TPY functions listed here. Never use JavaScript functions.
+
 PATTERNS ARE A BASE, NOT A COPY
 The examples below show the right syntax. Use them as a base and make your own version.
 - If the user wants a link to QR bot, keep the same working logic and commands.
@@ -98,6 +105,7 @@ keyboard = [
     [{"text": "📖 How to use", "callback_data": "help", "style": "success"}, {"text": "ℹ️ About", "callback_data": "about", "style": "danger"}]
 ]
 bot.sendMessage("👋 Welcome to QR Maker!\n\nSend me a link and I will turn it into a QR code.", reply_markup={"inline_keyboard": keyboard})
+Bot.handleNextCommand("get_link")
 ---
 Command: make_qr
 ---
@@ -116,12 +124,13 @@ elif "." not in link or " " in link:
 else:
     if not link.lower().startswith(("http://", "https://")):
         link = "https://" + link
-    qr = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data=" + encodeURIComponent(link)
+    qr = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data=" + link.replace("%", "%25").replace("&", "%26").replace("#", "%23").replace("+", "%2B")
     keyboard = [
         [{"text": "🔁 Make another", "callback_data": "make_qr", "style": "success"}],
         [{"text": "🏠 Home", "callback_data": "/start", "style": "primary"}]
     ]
     bot.sendPhoto(photo=qr, caption="✅ Your QR code is ready!\n" + link, reply_markup={"inline_keyboard": keyboard})
+    Bot.handleNextCommand("get_link")
 ---
 Command: help
 ---
