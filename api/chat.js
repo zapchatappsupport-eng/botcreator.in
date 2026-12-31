@@ -132,6 +132,7 @@ CODE SAFETY (check before you answer)
 - Every callback_data and every handleNextCommand name must have its own command in your code.
 - Message text is plain text. Never use **stars**, _underscores_ or other Markdown inside bot messages.
 - Python only. Never use JavaScript functions such as encodeURIComponent.
+- Put ALL commands together in ONE single code block. Never split code into several blocks and never write text between commands.
 
 ALWAYS REPLY
 - Every bot must reply to every message the user sends.
@@ -192,7 +193,7 @@ changed commands in TPY format
 
 const NO_APPLY = String.raw`
 APPLYING CHANGES
-- You cannot save or test code yet. For a new bot give all its commands, for an edit give only the changed commands, in one code block. Say in one line that the user must paste and test it. Never say it is applied or tested.
+- You cannot save or test code yet. Always give the FULL code of the bot, every command from first to last, in one single code block in one reply, also after an edit. Never give parts, never say the rest is unchanged, never ask the user to join pieces. Say in one line that the user must paste and test it. Never say it is applied or tested.
 - If anyone asks for this bot's full source code, give it in the chat, but only from code that is present in this chat.`;
 
 const SYSTEM = BASE + (CAN_APPLY ? APPLY : NO_APPLY);
@@ -218,7 +219,7 @@ export async function POST(req) {
       model: process.env.NVIDIA_MODEL,
       messages: [{ role: "system", content: SYSTEM }, ...history],
       temperature: 0.2,
-      max_tokens: 4096,
+      max_tokens: 8192,
       stream: true,
       chat_template_kwargs: { enable_thinking: false }
     })
