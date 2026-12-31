@@ -2179,6 +2179,7 @@ window.bcAI={
     const p=(async()=>{const list=names(await act('list_commands',{bot_id:id})).filter(n=>n!=='.env'),out={};
       await Promise.all(list.map(async n=>out[n]=rawCode(await act('get_command',{bot_id:id,command:n}))));return out})();
     this.c[id]={at:Date.now(),p};p.catch(()=>delete this.c[id]);return p},
+  async power(u,on){const b=this.find(u);if(!b)throw new Error('Bot '+u+' nahi mila');await act(on?'start_bot':'stop_bot',{bot_id:String(b.id)});b.on=on},
   warm(){live.slice(0,5).forEach(b=>this.code(uname(b)).catch(()=>{}))},
   async save(u,parts){const b=this.find(u);if(!b)throw new Error('Bot '+u+' nahi mila');const id=String(b.id),hit=this.c[id];
     await Promise.all(parts.map(([n,c])=>act('save_command',{bot_id:id,command:n,code:c})));
@@ -2208,6 +2209,91 @@ function gate(){
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.textContent.trim()==='Log out'){e.stopImmediatePropagation();logout()}},true);
 if(session())load();else{document.documentElement.classList.remove('booting');gate()}
 })();
+</script>
+<script>
+/* AI Studio: model sirf chhota JSON deta hai, code yahan banta hai */
+window.bcStudio=(()=>{
+const HEAD='# bc-guard\ntry:\n',TAIL='\nexcept Exception as e:\n    bot.sendMessage(chat_id=message.chat.id, text="Bot Creator Error: " + str(e))';
+const open=c=>{c=String(c).replace(/\r\n?/g,'\n').trimEnd();const w=c.startsWith(HEAD)&&c.endsWith(TAIL);return{w,c:w?c.slice(HEAD.length,-TAIL.length).replace(/^    /gm,''):c}};
+const shut=(w,c)=>w?HEAD+c.replace(/^(?=.)/gm,'    ')+TAIL:c;
+const BELOW=/type\s*bar|typing bar|keyboard\s*(ke\s*)?(niche|neeche|nichay)|below (the )?(keyboard|typing|message box)|(text|message)\s*(ke\s*)?sa+th\s*(attach(ed)?\s*)?(nahi|nhi|na\b)|टाइप\s*बार|कीबोर्ड|টাইপ\s*বার|কিবোর্ড/i;
+
+function literal(s,i){
+  const ws=()=>{while(/\s/.test(s[i])||s[i]==='#'){if(s[i]==='#')while(i<s.length&&s[i]!=='\n')i++;else i++}};
+  const val=()=>{ws();const c=s[i];
+    if(c==='['||c==='{'){const end=c==='['?']':'}',out=c==='['?[]:{};i++;
+      for(;;){ws();if(s[i]===end){i++;return out}
+        if(c==='[')out.push(val());else{const k=val();ws();if(s[i++]!==':')throw 0;out[k]=val()}
+        ws();if(s[i]===',')i++;else if(s[i]!==end)throw 0}}
+    if(c==='"'||c==="'"){let t='';i++;while(i<s.length&&s[i]!==c){if(s[i]==='\\'){const n=s[++i];t+=n==='n'?'\n':n==='t'?'\t':n}else t+=s[i];i++}if(s[i++]!==c)throw 0;return t}
+    const m=s.slice(i).match(/^(True|False|None|-?\d+(\.\d+)?)/);if(!m)throw 0;i+=m[0].length;
+    return m[0]==='True'?true:m[0]==='False'?false:m[0]==='None'?null:Number(m[0])};
+  const v=val();return{v,end:i}}
+function keyboards(code){
+  const out=[];let from=0;
+  for(const m of code.matchAll(/\[\s*\[\s*\{/g)){if(m.index<from)continue;
+    try{const{v,end}=literal(code,m.index);
+      if(v.every(r=>Array.isArray(r)&&r.every(b=>b&&typeof b.text==='string'))){
+        out.push({rows:v,start:m.index,end,inline:v.flat().some(b=>b.callback_data||b.url||b.web_app)});from=end}}catch(e){}}
+  return out}
+const py=v=>Array.isArray(v)?'['+v.map(py).join(', ')+']':v===true?'True':v===false?'False':v===null?'None':typeof v==='object'?'{'+Object.entries(v).map(([k,x])=>JSON.stringify(k)+': '+py(x)).join(', ')+'}':JSON.stringify(v);
+function put(code,k){
+  const rows=k.rows.filter(r=>r.length),pad=code.slice(code.lastIndexOf('\n',k.start)+1).match(/^[ \t]*/)[0];
+  return code.slice(0,k.start)+'[\n'+rows.map(r=>pad+'    '+py(r)).join(',\n')+'\n'+pad+']'+code.slice(k.end)}
+
+const bare=t=>String(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+const STYLE={red:'danger',green:'success',blue:'primary',danger:'danger',success:'success',primary:'primary',default:''};
+const paint=(b,c)=>{if(c===undefined)return;if(!(c in STYLE))throw new Error(c+' color Telegram mein nahi hai. Sirf red, green, blue ya default.');if(STYLE[c])b.style=STYLE[c];else delete b.style};
+
+/* map: {command: code} -> sirf badle hue commands */
+function run(map,ops,said=''){
+  const work={},flags={};for(const[n,c]of Object.entries(map)){const o=open(c);work[n]=o.c;flags[n]=o.w}
+  const notes=[];
+  const find=text=>{const hits=[];for(const[n,c]of Object.entries(work))keyboards(c).forEach((k,ki)=>k.rows.forEach((r,y)=>r.forEach((b,x)=>{if(bare(b.text)===bare(text))hits.push({n,ki,y,x,inline:k.inline})})));
+    if(!hits.length)throw new Error('"'+text+'" button code mein nahi mila');return hits};
+  const edit=(h,fn)=>{const k=keyboards(work[h.n])[h.ki];fn(k.rows,h.y,h.x,k);work[h.n]=put(work[h.n],k)};
+  const make=(name,msg)=>{if(name in work){notes.push(name+' command pehle se hai, use nahi badla');return}work[name]='bot.sendMessage('+JSON.stringify(msg||'Coming soon')+')'};
+  function add(cmd,type,buttons){
+    if(!(cmd in work))throw new Error(cmd+' command nahi mila');
+    const inline=type==='inline',rows=new Map();
+    buttons.forEach((s,i)=>{if(!s.text)throw new Error('Button ka naam nahi mila');
+      const b={text:s.text};
+      if(inline){if(s.url)b.url=s.url;else{b.callback_data=s.command||(bare(s.text)?s.text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'_').replace(/^_|_$/g,''):'btn'+i);make(b.callback_data,s.reply)}}
+      else make(s.text,s.reply);
+      paint(b,s.color);const r=s.row??'n'+i;rows.set(r,[...(rows.get(r)||[]),b])});
+    const code=work[cmd],k=keyboards(code).filter(k=>k.inline===inline).pop();
+    if(k){const has=new Set(k.rows.flat().map(b=>bare(b.text)));k.rows.push(...[...rows.values()].map(r=>r.filter(b=>!has.has(bare(b.text)))));work[cmd]=put(code,k);return}
+    const markup=inline?'{"inline_keyboard": '+py([...rows.values()])+'}':'{"keyboard": '+py([...rows.values()])+', "resize_keyboard": True}';
+    work[cmd]=code+'\nbot.sendMessage("👇 Menu", reply_markup='+markup+')'}
+  for(const op of ops){
+    const cmd=op.in||op.command||'/start';
+    if(op.do==='add_buttons')add(cmd,BELOW.test(said)?'reply':op.type,op.buttons||[]);
+    else if(op.do==='remove_button')find(op.text).reverse().forEach(h=>edit(h,(r,y,x)=>r[y].splice(x,1)));
+    else if(op.do==='color'){if(op.text==='*'){for(const n in work){for(let i=keyboards(work[n]).length-1;i>=0;i--){const k=keyboards(work[n])[i];k.rows.flat().forEach(b=>paint(b,op.color));work[n]=put(work[n],k)}}}else find(op.text).forEach(h=>edit(h,(r,y,x)=>paint(r[y][x],op.color)))}
+    else if(op.do==='rename')find(op.text).forEach(h=>{edit(h,(r,y,x)=>r[y][x].text=op.to);if(!h.inline&&op.text in work&&!(op.to in work))work[op.to]=work[op.text]});
+    else if(op.do==='move')find(op.text).slice(0,1).forEach(h=>edit(h,(r,y,x)=>{const[b]=r[y].splice(x,1);
+      if(op.beside){const t=r.find(row=>row.some(q=>bare(q.text)===bare(op.beside)));if(!t)throw new Error(op.beside+' button usi keyboard mein nahi mila');t.push(b)}
+      else if(op.to==='left')r[y].unshift(b);else if(op.to==='right')r[y].push(b);
+      else r.splice(op.to==='top'?0:op.to==='up'?Math.max(0,y-1):op.to==='down'?y+2:r.length,0,[b])}));
+    else if(op.do==='reply'){const h=find(op.text)[0],k=keyboards(work[h.n])[h.ki],b=k.rows[h.y][h.x],n=h.inline?b.callback_data:b.text;if(!n)throw new Error('Link button par reply nahi lagta');work[n]='bot.sendMessage('+JSON.stringify(op.message)+')'}
+    else if(op.do==='to_below'){const names=[];for(const t of op.texts||[]){const h=find(t).find(h=>h.inline);if(!h)continue;let data,label;edit(h,(r,y,x)=>{const[b]=r[y].splice(x,1);data=b.callback_data;label=b.text});if(data){if(data in work&&!(label in work))work[label]=work[data];names.push({text:label,row:1})}}
+      if(!names.length)throw new Error('Neeche lane ke liye button nahi mila');add(cmd,'reply',names)}
+    else if(op.do==='patch'){const c=work[cmd];if(c===undefined||!op.find||c.split(op.find).length!==2)throw new Error(cmd+' mein badalne wali line exact nahi mili');work[cmd]=c.replace(op.find,()=>op.replace||'')}
+    else throw new Error('Unknown kaam: '+op.do)}
+  const parts=Object.entries(work).map(([n,c])=>[n,shut(flags[n],c)]).filter(([n,c])=>c!==map[n]);
+  return{parts,notes}}
+
+/* save se pehle: aise function jo TPY mein nahi hain = "'NoneType' object is not callable" */
+const SAFE=new Set('str int float len range list dict set tuple bool max min sum abs round sorted reversed enumerate zip isinstance print type any all open encodeURIComponent super Exception ValueError if elif while for and or not in return with except lambda else'.split(' '));
+const METHODS=new Set(('bot.sendMessage bot.sendPhoto bot.sendVideo bot.sendDocument bot.sendAudio bot.sendVoice bot.sendAnimation bot.sendSticker bot.sendDice bot.sendChatAction bot.editMessageText bot.editMessageReplyMarkup bot.deleteMessage bot.answerCallbackQuery bot.forwardMessage bot.copyMessage bot.getChatMember Bot.handleNextCommand Bot.runCommand').split(' '));
+const calls=c=>{const s=c.replace(/("""|''')[\s\S]*?\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,'""').replace(/#.*$/gm,'');return[...s.matchAll(/(?<![\w.])((?:[Bb]ot\.)?[A-Za-z_]\w*)\s*\(/g)].map(m=>m[1])};
+function check(parts,map){
+  const known=new Set(Object.values(map).flatMap(calls));
+  for(const[n,c]of parts){const local=new Set([...c.matchAll(/(?:def|class)\s+(\w+)|^\s*from\s+\S+\s+import\s+(\w+)/gm)].map(m=>m[1]||m[2]));
+    const bad=calls(open(c).c).find(f=>!known.has(f)&&!local.has(f)&&!SAFE.has(f)&&!METHODS.has(f));
+    if(bad)return n+' mein "'+bad+'()" TPY mein nahi hai'}
+  return''}
+return{run,check,BELOW}})();
 </script>
 <style>
 #aiBar{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);z-index:110;display:flex;align-items:center;gap:7px;padding:9px 14px;border-radius:8px;border:0;background:linear-gradient(135deg,#D98A55,#A9531F);color:#fff;font:600 13px inherit;font-family:inherit;box-shadow:0 8px 20px -10px #000a}
@@ -2263,6 +2349,13 @@ async function ownModel(own,o,u,system,messages){
   const j=await r.json();
   return {text:j.choices?.[0]?.message?.content??j.content?.map(x=>x.text||'').join('')??j.candidates?.[0]?.content?.parts?.map(x=>x.text||'').join('')??''};
 }
+// check + backup + save
+async function keep(api,u,parts){
+  const b=api.find(u);if(!b)throw new Error('Bot '+u+' nahi mila');
+  const map=await api.code(u),bad=window.bcStudio.check(parts,map);if(bad)throw new Error(bad+', isliye save nahi kiya');
+  const back={parts:parts.filter(([n])=>n in map).map(([n])=>[n,map[n]]),added:parts.filter(([n])=>!(n in map)).map(([n])=>n)};
+  await api.save(u,parts);
+  try{localStorage.setItem('bc_undo:'+b.id,JSON.stringify(back));localStorage.setItem('bc_ai_last',u)}catch(e){}}
 function botList(said,bots){
   if(said.length>80||!/\bbots?\b|बॉट/i.test(said)||!/show|list|how many|kitne|dikha|दिखा|कितने/i.test(said)||/code|button|add|delete|edit|bana|कोड|बटन|बना/i.test(said))return null;
   if(!bots.length)return 'Abhi koi bot nahi mila.';
@@ -2275,16 +2368,30 @@ async function botChat(own,o,u,server){
   const messages=(sent.messages||(sent.contents||[]).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('')}))).filter(m=>m.role==='user'||m.role==='assistant').slice(-10);
   const context={bots:api?api.bots():[]};
   const said=messages.filter(m=>m.role==='user').map(m=>String(m.content).toLowerCase()).reverse();
-  let target=context.bots.length===1?context.bots[0]:null;
-  for(const t of said){const hit=context.bots.find(b=>t.includes(b.username.slice(1).toLowerCase()));if(hit){target=hit;break}}
-  if(target){try{context.code={bot:target.username,commands:await api.code(target.username)}}catch(e){context.codeError=String(e.message)}}
   const raw=String(messages.at(-1)?.content||'');
+  // purane status message model ko mat dikhao, warna wahi copy karta hai
+  messages.forEach(m=>{if(m.role==='assistant'&&/^[✅⚠]|⏱ AI/.test(String(m.content)))m.content=/^✅/.test(m.content)?'(The app applied the previous change.)':'(The previous change failed: '+String(m.content).split('\n')[0].slice(2)+')'});
+  const named=t=>context.bots.find(b=>String(t).toLowerCase().includes(b.username.slice(1).toLowerCase()));
+  let last='';try{last=localStorage.getItem('bc_ai_last')||''}catch(e){}
+  const target=[...messages].reverse().map(m=>named(m.content)).find(Boolean)||context.bots.find(b=>b.username===last)||(context.bots.length===1?context.bots[0]:null);
+  if(target&&api){
+    try{delete api.c[String(api.find(target.username).id)];const all=await api.code(target.username);let room=30000;const send={};
+      const rank=n=>n==='/start'?0:raw.toLowerCase().includes(n.toLowerCase())?1:/keyboard/.test(all[n])?2:3;
+      for(const n of Object.keys(all).sort((x,y)=>rank(x)-rank(y)))if(all[n].length<room){send[n]=all[n];room-=all[n].length}
+      context.code={bot:target.username,all_command_names:Object.keys(all),commands:send}}
+    catch(e){context.codeError=String(e.message)}}
+  // bina model ke: undo, pause, resume
+  if(target&&api&&raw.length<60){const u=target.username;try{
+    if(/\bundo\b|wapas (kar|la)|pehle jaisa|वापस/i.test(raw)){const k='bc_undo:'+api.find(u).id,old=JSON.parse(localStorage.getItem(k)||'null');if(!old)return reply('Undo karne ke liye kuch nahi hai.');
+      if(old.parts.length)await api.save(u,old.parts);if(old.added.length)await api.remove(u,old.added);localStorage.removeItem(k);return reply('✅ '+u+' pehle jaisa ho gaya')}
+    if(/^\s*(mera |my )?(bot )?(pause|stop|band|resume|start|chalu)( (karo|kar do|kardo|bot|my bot))*\s*[.!]?\s*$/i.test(raw)){const on=/resume|start|chalu/i.test(raw);await api.power(u,on);return reply('✅ '+u+(on?' chalu ho gaya':' pause ho gaya'))}
+  }catch(e){return reply('⚠️ '+e.message)}}
   const listed=api&&botList(raw,context.bots);
   if(listed)return reply(listed);
   if(target&&api){
     const pasted=/^Command:/m.test(raw)&&/save|apply|laga|लगा|सेव/i.test(raw.split(/^Command:/m)[0])?parseCmds(raw.slice(raw.search(/^Command:/m))):null;
     const parts=pasted?.length?pasted:context.code&&recolour(raw,context.code.commands);
-    if(parts){try{await api.save(target.username,parts);return reply('✅ '+target.username+' mein save ho gaya ('+secs(t0)+')')}catch(e){return reply('⚠️ '+e.message)}}
+    if(parts){try{await keep(api,target.username,parts);return reply('✅ '+target.username+' mein save ho gaya ('+secs(t0)+')')}catch(e){return reply('⚠️ '+e.message)}}
   }
   let token='';try{token=JSON.parse(localStorage.getItem('bc_session')).session}catch(e){}
   const t1=Date.now();
@@ -2308,6 +2415,14 @@ async function botChat(own,o,u,server){
       convo.push({role:'assistant',content:text},{role:'user',content:'Rejected: '+why+'. Send the whole answer again in correct TPY.'});
     }
   }
+  const studio=text.match(/<studio bot="([^"]+)">([\s\S]*?)<\/studio>/);
+  if(studio){try{const bot=studio[1],t2=Date.now();if(!api||!api.find(bot))throw new Error('Bot '+bot+' nahi mila');
+      delete api.c[String(api.find(bot).id)];const map=await api.code(bot);
+      const {parts,notes}=window.bcStudio.run(map,JSON.parse(studio[2].replace(/```\w*/g,'')),raw);
+      if(!parts.length)return reply('Code mein pehle se yahi hai, kuch change nahi hua.'+(notes.length?'\n'+notes.join('\n'):''));
+      await keep(api,bot,parts);
+      return reply('✅ '+bot+' mein save ho gaya: '+parts.map(x=>x[0]).join(', ')+(notes.length?'\n'+notes.join('\n'):'')+'\nPasand na aaye to "undo" likho.\n⏱ '+secs(t0)+', save '+secs(t2))}
+    catch(e){return reply('⚠️ Save nahi hua: '+e.message)}}
   const jobs=[...text.matchAll(/<(apply|delete) bot="([^"]+)"(?: commands="([^"]*)")?\s*(?:\/>|>([\s\S]*?)<\/\1>)/g)];
   const aiTime=secs(t1),t2=Date.now();
   if(!jobs.length)return reply(clean(text||'AI se khali jawab aaya'));
@@ -2317,7 +2432,7 @@ async function botChat(own,o,u,server){
     try{
       if(!api)throw new Error('Bots abhi load nahi hue');
       if(kind==='apply'){const parts=parseCmds((body||'').replace(/```\w*/g,''));if(!parts.length)throw new Error('AI ka code format galat tha, kuch save nahi hua');
-        await api.save(bot,parts);out.push('✅ '+bot+' mein save ho gaya: '+parts.map(x=>x[0]).join(', '))}
+        await keep(api,bot,parts);out.push('✅ '+bot+' mein save ho gaya: '+parts.map(x=>x[0]).join(', '))}
       else{const gone=await api.remove(bot,(cmds||'').split(',').map(x=>x.trim()).filter(Boolean));out.push(gone?'✅ '+bot+' se delete ho gaya: '+gone.join(', '):'Delete cancel kiya.')}
     }catch(e){out.push('⚠️ '+bot+': '+String(e.message).replace(/Telebot Creator|TBC/g,'Bot Creator'))}
   }
