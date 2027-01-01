@@ -2023,7 +2023,8 @@ async function saveAll(){
       now=n;b.textContent='Saving '+n+'...';
       if(n in all&&/^\/[A-Za-z0-9_]{1,32}$/.test(n)){
         try{await mcp('replace_command_source',{bot_id:id,command:n,code:body,expected_code:all[n]})}
-        catch(x){if(!/did not verify/i.test(x.message)||tidy(rawCode(await act('get_command',{bot_id:id,command:n})))!==body)throw x}
+        catch(x){if(/does not exist|only replaces existing/i.test(x.message))await act('save_command',{bot_id:id,command:n,code:body});
+        else if(!/did not verify/i.test(x.message)||tidy(rawCode(await act('get_command',{bot_id:id,command:n})))!==body)throw x}
       }else await act('save_command',{bot_id:id,command:n,code:body});
       all[n]=body;box(id).src[n]=body;
     }
@@ -2189,7 +2190,7 @@ window.bcAI={
     const all=names(await act('list_commands',{bot_id:id})).filter(n=>n!=='.env');const list=cmds[0]==='*'?all:cmds.filter(n=>all.includes(n));
     if(!list.length)throw new Error('Delete karne ke liye command nahi mila');
     if(!confirm('Delete '+list.join(', ')+' from @'+uname(b)+'?'))return null;
-    delete this.c[id];for(const n of list)await act('delete_command',{bot_id:id,command:n});
+    delete this.c[id];for(let i=0;i<list.length;i+=5)await Promise.all(list.slice(i,i+5).map(n=>act('delete_command',{bot_id:id,command:n})));
     const left=names(await act('list_commands',{bot_id:id}));if(list.some(n=>left.includes(n)))throw new Error('Delete verify nahi hua');
     try{localStorage.removeItem('bc_code:'+id)}catch(e){}return list}
 };
@@ -2352,6 +2353,7 @@ const TEMPLATES={
 const colorOf=t=>/\b(red|laal|lal)\b|लाल/i.test(t)?'red':/\b(green|hara)\b|हरा/i.test(t)?'green':/\b(blue|neela|nila)\b|नीला/i.test(t)?'blue':/\bdefault\b/i.test(t)?'default':'';
 function quick(said,map){
   const t=said.trim();let m;
+  if(t.length<120&&/(?<![a-z])(sara|saara|sare|saare|sab|sabhi|pura|poora|all)(?![a-z])/i.test(t)&&/(?<![a-z])(commands?|code|kuch|everything)(?![a-z])/i.test(t)&&/hata|delete|remove|uda|clear/i.test(t)&&!/(?<![a-z])(nahi|nhi|mat|not|except|siwa|alawa|chhod|line|undo|wapas|kaise|how|error|add|laga|bana)(?![a-z])|\//i.test(t))return{wipe:true};
   const start=()=>merge(pyfix(open(map['/start']||'').c));
   if(t.length<120&&/kitne|kitni|how many|कितने/i.test(t)&&/button|btn|बटन/i.test(t)){
     const ks=keyboards(start()),r=ks.filter(k=>!k.inline).pop(),say=(name,l)=>name+': '+l.length+(l.length?' ('+l.map(b=>b.text).join(', ')+')':'');
@@ -2475,7 +2477,10 @@ async function botChat(own,o,u,server){
   messages.forEach(m=>{if(m.role==='assistant'&&/^[✅⚠]|⏱ AI/.test(String(m.content)))m.content=/^✅/.test(m.content)?'(The app applied the previous change.)':'(The previous change failed: '+String(m.content).split('\n')[0].slice(2)+')'});
   const named=t=>context.bots.find(b=>String(t).toLowerCase().includes(b.username.slice(1).toLowerCase()));
   let last='';try{last=localStorage.getItem('bc_ai_last')||''}catch(e){}
-  const target=[...messages].reverse().map(m=>named(m.content)).find(Boolean)||context.bots.find(b=>b.username===last)||(context.bots.length===1?context.bots[0]:null);
+  const nth=raw.match(/(?<![\w@])(?:(\d+)\s*(?:st|nd|rd|th)|(first|pehl[ae])|(second|d[uo]{1,2}sr[ae])|(third|tee?sr[ae]))\s+(?:wale\s+|number\s+)?bot(?![a-z])/i);
+  const num=nth?Number(nth[1])||(nth[2]?1:nth[3]?2:3):0;
+  if(num&&!context.bots[num-1])return reply(num+' number ka bot nahi hai.');
+  const target=num?context.bots[num-1]:[...messages].reverse().map(m=>named(m.content)).find(Boolean)||context.bots.find(b=>b.username===last)||(context.bots.length===1?context.bots[0]:null);
   if(target&&api){try{
     const u=target.username,map=await api.code(u),q=window.bcStudio.quick(raw,map),ops=q?q.ops:window.bcStudio.instant(raw,Object.keys(map));
     if(q?.reply)return reply(q.reply);
