@@ -2446,12 +2446,29 @@ async function ownModel(own,o,u,system,messages){
   return {text:j.choices?.[0]?.message?.content??j.content?.map(x=>x.text||'').join('')??j.candidates?.[0]?.content?.parts?.map(x=>x.text||'').join('')??''};
 }
 // seedha jawab: user ne kya bola aur kya hua
+let did=null;
+const langOf=t=>/[\u0980-\u09FF]/.test(t)?3:/[\u0900-\u097F]/.test(t)?2:/\b(hai|hain|hein|karo|kar|do|lagao|laga|hata|hatao|bana|banao|se|ko|mein|me|ka|ki|ke|aur|sab|sare|wala|bala|nahi)\b/i.test(t)?1:0;
+const labels=c=>[...String(c||'').matchAll(/"text"\s*:\s*"((?:\\.|[^"\\])*)"/g)].map(m=>m[1]);
+// kya badla, code se nikala hua
+function summary(i,d){
+  const T=(en,hg,hi,bn)=>[en,hg,hi,bn][i], out=[];
+  if(d.wiped)return T('removed all commands and buttons','saare commands aur buttons hata diye','सारे कमांड और बटन हटा दिए','সব কমান্ড ও বাটন সরিয়ে দিয়েছি');
+  if(d.undo)return T('undid the last change','pichhla change wapas kar diya','पिछला बदलाव वापस कर दिया','আগের পরিবর্তন ফিরিয়ে দিয়েছি');
+  const names=d.parts.map(p=>p[0]), added=names.filter(n=>!(n in d.map));
+  for(const [cmd,label] of [['pdf_make','photo to PDF'],['captcha_check','captcha'],['make_qr_photo','QR code maker']])
+    if(names.includes(cmd))out.push(T('added '+label,label+' laga diya',label+' लगा दिया',label+' লাগিয়ে দিয়েছি'));
+  if(!out.length){
+    const all=m=>Object.values(m).flatMap(labels), before=all(d.map), after=all({...d.map,...Object.fromEntries(d.parts)});
+    const plus=[...new Set(after.filter(x=>!before.includes(x)))], minus=[...new Set(before.filter(x=>!after.includes(x)))];
+    if(plus.length)out.push(T('added buttons: ','buttons lagaye: ','बटन लगाए: ','বাটন যোগ করেছি: ')+plus.join(', '));
+    if(minus.length)out.push(T('removed buttons: ','buttons hataye: ','बटन हटाए: ','বাটন সরিয়েছি: ')+minus.join(', '));
+    if(!out.length)out.push(added.length?T('added commands: ','naye commands banaye: ','नए कमांड बनाए: ','নতুন কমান্ড বানিয়েছি: ')+added.join(', '):T('updated: ','update kiya: ','अपडेट किया: ','আপডেট করেছি: ')+names.join(', '))}
+  return out.join('; ')}
 function doneMsg(said,removed,note){
-  const i=/[\u0980-\u09FF]/.test(said)?2:/[\u0900-\u097F]/.test(said)?1:0, t=said.trim().replace(/\s+/g,' ');
-  const head=t&&t.length<=70?['Aapne bola: "'+t+'"\nWoh ','आपने बोला: "'+t+'"\nवो ','আপনি বলেছেন: "'+t+'"\nসেটা ']:['Aapne jo bola, woh ','आपने जो बोला, वो ','আপনি যা বলেছেন, তা '];
-  const what=removed?['hata diya hai.','हटा दिया है।','সরিয়ে দিয়েছি।']:['ho gaya hai.','हो गया है।','হয়ে গেছে।'];
-  const next=['Ab /start dabakar dekhein.','अब /start दबाकर देखें।','এখন /start চেপে দেখুন।'];
-  return '✅ '+head[i]+what[i]+'\n\n'+(note||next[i])}
+  const i=langOf(said), d=did||{parts:[],map:{}}, what=summary(i,d);
+  const head=['I '+what+' on '+d.u+'.','Maine '+d.u+' mein '+what+'.','मैंने '+d.u+' में '+what+'।',d.u+' বটে '+what+'।'][i];
+  const next=['Now open the bot and press /start.','Ab aap bot mein jaake /start dabayein.','अब आप बॉट में जाकर /start दबाएँ।','এখন বটে গিয়ে /start চাপুন।'][i];
+  return '✅ '+head+'\n\n'+next+(note&&/admin/.test(note)?'\n'+note:'')}
 const REMOVED=/hata|delete|remove|uda|हटा|সরা|মুছ/i;
 // check + backup + save
 async function keep(api,u,parts){
@@ -2459,12 +2476,19 @@ async function keep(api,u,parts){
   const map=await api.code(u),bad=window.bcStudio.check(parts,map);if(bad)throw new Error(bad+', isliye save nahi kiya');
   const back={parts:parts.filter(([n])=>n in map).map(([n])=>[n,map[n]]),added:parts.filter(([n])=>!(n in map)).map(([n])=>n)};
   await api.save(u,parts);
+  did={u,parts,map:{...Object.fromEntries(Object.entries(map).filter(([n])=>!parts.some(p=>p[0]===n))),...Object.fromEntries(back.parts)}};
   try{localStorage.setItem('bc_undo:'+b.id,JSON.stringify([].concat(JSON.parse(localStorage.getItem('bc_undo:'+b.id)||'[]'),back).slice(-5)));localStorage.setItem('bc_ai_last',u)}catch(e){}}
 function botList(said,bots){
   if(said.length>80||!/\bbots?\b|बॉट/i.test(said)||!/show|list|how many|kitne|dikha|दिखा|कितने/i.test(said)||/code|button|add|delete|edit|bana|कोड|बटन|बना/i.test(said))return null;
   if(!bots.length)return 'Abhi koi bot nahi mila.';
   return 'Total bots: '+bots.length+', running: '+bots.filter(b=>b.running).length+'\n\n'+bots.map(b=>'- '+b.username+' | '+(b.running?'Running':'Paused')+' | Users: '+(b.users??'?')+' | Commands: '+(b.commands??'?')).join('\n');
 }
+const CLEAR='bot.sendMessage("👋 Welcome!", reply_markup={"remove_keyboard": True})';
+async function wipe(api,u,map){
+  if(Object.keys(map).length&&!await api.remove(u,['*']))return false;
+  await api.save(u,[['/start',CLEAR]]);const id=api.find(u).id;delete api.c[String(id)];
+  try{localStorage.setItem('bc_undo:'+id,JSON.stringify([{parts:Object.entries(map),added:'/start' in map?[]:['/start']}]))}catch(e){}
+  did={u,wiped:true};return true}
 async function botChat(own,o,u,server){
   const t0=Date.now(),secs=t=>((Date.now()-t)/1000).toFixed(1)+'s';
   const api=window.bcAI;
@@ -2472,7 +2496,7 @@ async function botChat(own,o,u,server){
   const messages=(sent.messages||(sent.contents||[]).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('')}))).filter(m=>m.role==='user'||m.role==='assistant').slice(-10);
   const context={bots:api?api.bots():[]};
   const said=messages.filter(m=>m.role==='user').map(m=>String(m.content).toLowerCase()).reverse();
-  const raw=String(messages.at(-1)?.content||'');
+  let raw=String(messages.at(-1)?.content||'');
   // purane status message model ko mat dikhao, warna wahi copy karta hai
   messages.forEach(m=>{if(m.role==='assistant'&&/^[✅⚠]|⏱ AI/.test(String(m.content)))m.content=/^✅/.test(m.content)?'(The app applied the previous change.)':'(The previous change failed: '+String(m.content).split('\n')[0].slice(2)+')'});
   const named=t=>context.bots.find(b=>String(t).toLowerCase().includes(b.username.slice(1).toLowerCase()));
@@ -2481,12 +2505,21 @@ async function botChat(own,o,u,server){
   const num=nth?Number(nth[1])||(nth[2]?1:nth[3]?2:3):0;
   if(num&&!context.bots[num-1])return reply(num+' number ka bot nahi hai.');
   const target=num?context.bots[num-1]:[...messages].reverse().map(m=>named(m.content)).find(Boolean)||context.bots.find(b=>b.username===last)||(context.bots.length===1?context.bots[0]:null);
+  if(target&&/\|\s*Commands:\s*\d/.test(raw)&&!/hata|delete|remove|lagao|laga|bana|add|stop|pause|start karo/i.test(raw)){
+    try{localStorage.setItem('bc_ai_last',target.username)}catch(e){}
+    return reply(target.username+' chun liya. Isme kya karna hai?')}
+  // "sab hata ke photo to pdf lagao": pehle saaf, phir template
+  const two=raw.match(/^(.*?(?:hata|delete|remove)(?:\s*(?:ke|kar|karke|do|dijiye))*)[\s,.]*(?:(?:aur|or|and|phir|fir)\s+)?(.*(?:pdf|captcha|qr).*)$/i);
+  if(target&&api&&two){try{
+    const map=await api.code(target.username);
+    if(window.bcStudio.quick(two[1],map)?.wipe){
+      if(!await wipe(api,target.username,map))return reply('Delete cancel kiya.');
+      raw=/lag|add|bana/i.test(two[2])?two[2]:two[2]+' lagao';messages.at(-1).content=raw}
+  }catch(e){return reply('⚠️ '+e.message)}}
   if(target&&api){try{
     const u=target.username,map=await api.code(u),q=window.bcStudio.quick(raw,map),ops=q?q.ops:window.bcStudio.instant(raw,Object.keys(map));
     if(q?.reply)return reply(q.reply);
-    if(q?.wipe){const gone=await api.remove(u,['*']);if(!gone)return reply('Delete cancel kiya.');
-      try{localStorage.setItem('bc_undo:'+api.find(u).id,JSON.stringify([{parts:Object.entries(map),added:[]}]));delete api.c[String(api.find(u).id)]}catch(e){}
-      return reply(doneMsg(raw,true))}
+    if(q?.wipe){if(!await wipe(api,u,map))return reply('Delete cancel kiya.');return reply(doneMsg(raw,true))}
     if(q?.save){await keep(api,u,q.save);return reply(doneMsg(raw,false))}
     if(ops){const {parts}=window.bcStudio.run(map,ops,raw);if(!parts.length)return reply('Yeh pehle se laga hua hai.');
       await keep(api,u,parts);return reply(doneMsg(raw,REMOVED.test(raw)))}
@@ -2500,7 +2533,7 @@ async function botChat(own,o,u,server){
   // bina model ke: undo, pause, resume
   if(target&&api&&raw.length<60){const u=target.username;try{
     if(/\bundo\b|wapas (kar|la)|pehle jaisa|वापस|^\s*(ye|yeh|isko|ise|yah)?\s*sab\s+(hata|remove|delete)|^\s*(ab\s+|aab\s+)?(ye|yeh|isko|ise|inko|inhe|inhein|unko|unhe|usko)\s+(sab\s+)?(hata|remove|delete)(\s+(do|to|dena|karo|kar do))?(\s+(ab|aab|na))?\s*[.!]?\s*$|remove (this|that|all this)|ये सब हटा/i.test(raw)){const k='bc_undo:'+api.find(u).id,st=[].concat(JSON.parse(localStorage.getItem(k)||'[]')),old=st.pop();if(!old)return reply('Undo karne ke liye kuch nahi hai.');
-      if(old.parts.length)await api.save(u,old.parts);if(old.added.length)await api.remove(u,old.added);localStorage.setItem(k,JSON.stringify(st));return reply(doneMsg(raw,REMOVED.test(raw)))}
+      did={u,undo:true};if(old.parts.length)await api.save(u,old.parts);if(old.added.length)await api.remove(u,old.added);localStorage.setItem(k,JSON.stringify(st));return reply(doneMsg(raw,REMOVED.test(raw)))}
     if(/^\s*(mera |my )?(bot )?(pause|stop|band|resume|start|chalu)( (karo|kar do|kardo|bot|my bot))*\s*[.!]?\s*$/i.test(raw)){const on=/resume|start|chalu/i.test(raw);await api.power(u,on);return reply('✅ '+u+(on?' chalu ho gaya':' pause ho gaya'))}
   }catch(e){return reply('⚠️ '+e.message)}}
   const listed=api&&botList(raw,context.bots);
