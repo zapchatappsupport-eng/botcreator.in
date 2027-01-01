@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /authorize
+Disallow: /token
+Disallow: /register
+
+Sitemap: https://www.botcreator.in/sitemap.xml
