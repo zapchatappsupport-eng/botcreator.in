@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/features", "destination": "/features.html" },
+    { "source": "/guides", "destination": "/guides.html" },
     { "source": "/api/broadcast-media", "destination": "/api/ai?broadcast=1" },
     { "source": "/mcp", "destination": "/api/oauth?r=mcp" },
     { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth?r=resource" },

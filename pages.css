@@ -1,0 +1,8 @@
+:root{color-scheme:light dark;--bg:#fff;--fg:#1b1b1b;--a:#b4521f}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0c0c;--fg:#eee;--a:#f0956f}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+nav,main{max-width:680px;margin:auto;padding:16px 20px}
+nav{display:flex;gap:18px;font-weight:600}
+a{color:var(--a)}
+code{overflow-wrap:anywhere}
+.cta{display:inline-block;border:1px solid;border-radius:10px;padding:10px 18px;text-decoration:none}
